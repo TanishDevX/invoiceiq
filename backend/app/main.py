@@ -4,20 +4,21 @@ from __future__ import annotations
 import asyncio
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import APIRouter, FastAPI
 from fastapi.responses import JSONResponse
 
+from app.api.admin import router as admin_router
+from app.api.dashboard import router as dashboard_router
+from app.api.invoices import router as invoices_router
+from app.api.samples import router as samples_router
 from app.config import settings
-from app.database import check_db, engine, init_db
+from app import database as db
 from app.schemas import HealthResponse
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Run synchronous init_db in a thread so we don't block the event loop
-    # (important when connecting to slow/cold-start databases like Neon)
-    loop = asyncio.get_event_loop()
-    await loop.run_in_executor(None, init_db)
+    db.init_db()
     yield
 
 
@@ -26,8 +27,8 @@ app = FastAPI(title="InvoiceIQ API", version="0.1.0", lifespan=lifespan)
 
 @app.get("/api/health", response_model=HealthResponse)
 def health() -> JSONResponse:
-    db_ok = check_db()
-    dialect = engine.dialect.name
+    db_ok = db.check_db()
+    dialect = db.engine.dialect.name
     llm_configured = bool(settings.GROQ_API_KEY)
 
     if db_ok:
@@ -51,3 +52,12 @@ def health() -> JSONResponse:
                 "message": "Database is unreachable. Check DATABASE_URL and connectivity.",
             },
         )
+
+
+# Mount REST API routers
+api_router = APIRouter(prefix="/api")
+api_router.include_router(invoices_router, tags=["invoices"])
+api_router.include_router(samples_router, tags=["samples"])
+api_router.include_router(dashboard_router, tags=["dashboard"])
+api_router.include_router(admin_router, tags=["admin"])
+app.include_router(api_router)

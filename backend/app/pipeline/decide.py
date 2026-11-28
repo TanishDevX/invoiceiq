@@ -108,12 +108,14 @@ def evaluate(
     all_checks.append(po_res)
 
     # 5. Amount checks (math, currency, variance)
+    is_duplicate = (dup_res.status == "failed" and dup_res.code == "DUPLICATE")
     amount_results = check_amounts(
         session=session,
         data=data,
         po=matched_po,
         vendor=matched_vendor,
         current_invoice_id=invoice_id,
+        duplicate_failed=is_duplicate,
     )
     all_checks.extend(amount_results)
 

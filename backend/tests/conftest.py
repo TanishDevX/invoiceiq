@@ -5,8 +5,12 @@ import os
 import sys
 from pathlib import Path
 
+# Force SQLite in-memory for all offline test runs before any app module imports
+os.environ["DATABASE_URL"] = "sqlite:///:memory:"
+
 import pytest
 from sqlalchemy import create_engine
+from sqlalchemy.pool import StaticPool
 from sqlalchemy.orm import sessionmaker
 
 # Ensure backend/ is on sys.path so `from app import …` works
@@ -30,7 +34,11 @@ def pytest_collection_modifyitems(config, items):
 @pytest.fixture(scope="session")
 def engine_override():
     """In-memory SQLite engine for tests."""
-    eng = create_engine("sqlite:///:memory:", connect_args={"check_same_thread": False})
+    eng = create_engine(
+        "sqlite:///:memory:",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
     return eng
 
 

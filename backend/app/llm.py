@@ -183,7 +183,8 @@ def explain_decision(facts: dict) -> str:
     system_msg = (
         "You explain an invoice decision to an AP clerk in 2-4 plain sentences. "
         "The decision is final and already made; never change, soften or second-guess it; "
-        "only use the provided facts; cite concrete numbers."
+        "only use the provided facts; cite concrete numbers. "
+        "Checks listed under checks_not_evaluated were not run; never say they failed."
     )
     user_msg = (
         "Explain this invoice decision based strictly on these facts:\n"
@@ -192,16 +193,22 @@ def explain_decision(facts: dict) -> str:
         "Invoice Number: {invoice_number}\n"
         "Date: {invoice_date}\n"
         "Total: {total} {currency}\n"
-        "PO Reference: {po_reference}\n"
-        "Matched PO ID: {po_id}\n"
-        "PO Inferred: {po_inferred}\n"
-        "Reasons: {reasons}\n"
+        "PO Reference on Invoice: {po_reference_on_invoice}\n"
+        "Matched PO ID: {matched_po_info}\n"
+        "Reasons for Decision: {reasons}\n"
+        "Checks Not Evaluated: {checks_not_evaluated}\n"
     )
 
     prompt_template = ChatPromptTemplate.from_messages([
         ("system", system_msg),
         ("human", user_msg),
     ])
+
+    matched_po_id = facts.get("po_id")
+    if matched_po_id:
+        po_info = f"{matched_po_id} (Inferred: {facts.get('po_inferred', False)})"
+    else:
+        po_info = "Not matched"
 
     messages = prompt_template.format_messages(
         decision=facts.get("decision", "REVIEW"),
@@ -210,10 +217,10 @@ def explain_decision(facts: dict) -> str:
         invoice_date=facts.get("invoice_date") or "N/A",
         total=facts.get("total") or "0.00",
         currency=facts.get("currency") or "USD",
-        po_reference=facts.get("po_reference") or "None",
-        po_id=facts.get("po_id") or "None",
-        po_inferred=facts.get("po_inferred", False),
+        po_reference_on_invoice=facts.get("po_reference_on_invoice") or "None",
+        matched_po_info=po_info,
         reasons=json.dumps(facts.get("reasons", [])),
+        checks_not_evaluated=json.dumps(facts.get("checks_not_evaluated", [])),
     )
 
     primary_model = settings.LLM_MODEL

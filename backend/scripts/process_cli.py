@@ -24,6 +24,7 @@ from app.pipeline.decide import evaluate
 from app.pipeline.explain import build_email_draft, explain
 from app.pipeline.ingest import extract_document
 from app.pipeline.normalize import normalize_invoice_number
+from app.pipeline.persist import persist_result
 from app.pipeline.types import Decision
 from app.schemas import FieldConfidence, InvoiceData
 from scripts.seed_db import _seed_reference_data
@@ -141,46 +142,27 @@ def main():
             email_draft = build_email_draft(inv_data, dec_result)
 
             # Map decision to final_status
-            if dec_result.decision == Decision.APPROVE:
-                final_status = "APPROVED"
-            elif dec_result.decision == Decision.REVIEW:
-                final_status = "PENDING_REVIEW"
-            elif dec_result.decision == Decision.HOLD:
-                final_status = "ON_HOLD"
-            else:
-                final_status = "REJECTED"
-
             # Persist invoice row so subsequent checks (duplicate, variance) see it
-            norm_num = normalize_invoice_number(inv_data.invoice_number)
             db_invoice = Invoice(
                 filename=fname,
                 file_hash=doc.file_hash,
                 file_bytes=None,  # skip storing heavy bytes in CLI test
-                status="completed",
-                decision=dec_result.decision.value,
-                final_status=final_status,
-                vendor_id=None,  # populated via matched vendor check detail if available
-                po_number=dec_result.po_id,
-                invoice_number=inv_data.invoice_number,
-                invoice_number_norm=norm_num,
-                invoice_date=inv_data.invoice_date,
-                currency=inv_data.currency or "USD",
-                total=Decimal(str(inv_data.total)) if inv_data.total is not None else None,
-                extracted=inv_data.model_dump(),
-                checks=[c.model_dump() for c in checks],
-                explanation=explanation_text,
-                email_draft=email_draft,
-                created_at=datetime.now(timezone.utc),
-                finished_at=datetime.now(timezone.utc),
+                status="queued",
             )
-            # Find matched vendor id if present in check details
-            for c in checks:
-                if c.name == "check_vendor" and c.details.get("vendor_id"):
-                    db_invoice.vendor_id = c.details["vendor_id"]
-                    break
-
             session.add(db_invoice)
             session.commit()
+
+            state = {
+                "invoice_id": db_invoice.id,
+                "data": inv_data,
+                "checks": checks,
+                "decision": dec_result,
+                "explanation": explanation_text,
+                "explanation_source": explain_source,
+                "email_draft": email_draft,
+                "po_id": dec_result.po_id,
+            }
+            persist_result(session, db_invoice.id, state)
 
         actual_dec_str = dec_result.decision.value
         matched = (actual_dec_str == expected_dec_str)

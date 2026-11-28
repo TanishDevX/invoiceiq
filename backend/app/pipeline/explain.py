@@ -88,6 +88,12 @@ def deterministic_explanation(
     for r in decision_result.reasons[:3]:
         sentences.append(r.message)
 
+    # Note checks not evaluated if any were skipped
+    skipped = [c for c in checks if c.status == "skipped"]
+    if skipped and len(sentences) < 4:
+        names = ", ".join(c.name for c in skipped[:3])
+        sentences.append(f"Subsequent checks ({names}) were not evaluated.")
+
     return " ".join(sentences)
 
 
@@ -108,6 +114,12 @@ def explain(
     try:
         from app.llm import explain_decision
 
+        skipped_checks = [
+            {"name": c.name, "reason": c.message}
+            for c in checks
+            if c.status == "skipped"
+        ]
+
         facts = {
             "decision": decision_result.decision.value,
             "vendor_name": data.vendor_name,
@@ -115,10 +127,11 @@ def explain(
             "invoice_date": data.invoice_date,
             "total": data.total,
             "currency": data.currency,
-            "po_reference": data.po_reference,
+            "po_reference_on_invoice": data.po_reference,
             "po_id": decision_result.po_id,
             "po_inferred": decision_result.po_inferred,
             "reasons": [r.model_dump() for r in decision_result.reasons],
+            "checks_not_evaluated": skipped_checks,
         }
         text = explain_decision(facts)
         if text and len(text.strip()) > 10:

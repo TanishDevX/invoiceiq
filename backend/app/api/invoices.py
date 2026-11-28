@@ -1,0 +1,213 @@
+"""Invoice endpoints: upload, list, detail, events, file download."""
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Any, Optional
+
+from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, Query, UploadFile, status
+from fastapi.responses import Response
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from app.database import get_db
+from app.models import Invoice, StageEvent
+from app.pipeline import runner
+
+router = APIRouter(prefix="/invoices")
+
+
+@router.post("", status_code=status.HTTP_202_ACCEPTED)
+async def upload_invoice(
+    background_tasks: BackgroundTasks,
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    """Upload an invoice PDF/image for asynchronous processing."""
+    filename = file.filename or "invoice.pdf"
+    content_type = file.content_type
+    file_bytes = await file.read()
+
+    # create_invoice handles 415 (unsupported ext) and 413 (size > 10MB)
+    invoice = runner.create_invoice(
+        session=db,
+        filename=filename,
+        content_type=content_type,
+        file_bytes=file_bytes,
+    )
+
+    background_tasks.add_task(runner.run_pipeline, invoice.id)
+
+    return {
+        "id": invoice.id,
+        "status": invoice.status,
+        "filename": invoice.filename,
+    }
+
+
+@router.get("")
+def list_invoices(
+    decision: Optional[str] = Query(None, description="Filter by decision: APPROVE, REVIEW, HOLD, REJECT"),
+    status: Optional[str] = Query(None, description="Filter by status: queued, processing, completed, failed"),
+    limit: int = Query(50, ge=1, le=200),
+    offset: int = Query(0, ge=0),
+    db: Session = Depends(get_db),
+) -> list[dict[str, Any]]:
+    """List processed invoices with pagination and optional filtering."""
+    query = select(
+        Invoice.id,
+        Invoice.filename,
+        Invoice.file_hash,
+        Invoice.status,
+        Invoice.decision,
+        Invoice.final_status,
+        Invoice.vendor_id,
+        Invoice.po_number,
+        Invoice.invoice_number,
+        Invoice.invoice_number_norm,
+        Invoice.invoice_date,
+        Invoice.currency,
+        Invoice.total,
+        Invoice.created_at,
+        Invoice.finished_at,
+        Invoice.error,
+    ).order_by(Invoice.created_at.desc())
+
+    if decision:
+        query = query.where(Invoice.decision == decision)
+    if status:
+        query = query.where(Invoice.status == status)
+
+    query = query.offset(offset).limit(limit)
+    rows = db.execute(query).mappings().all()
+
+    items = []
+    for row in rows:
+        item = dict(row)
+        if item["total"] is not None:
+            item["total"] = float(item["total"])
+        if item["created_at"] is not None:
+            item["created_at"] = item["created_at"].isoformat()
+        if item["finished_at"] is not None:
+            item["finished_at"] = item["finished_at"].isoformat()
+        items.append(item)
+    return items
+
+
+@router.get("/{id}")
+def get_invoice_detail(
+    id: str,
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    """Get full details of a specific invoice."""
+    invoice = db.get(Invoice, id)
+    if invoice is None:
+        raise HTTPException(status_code=404, detail=f"Invoice '{id}' not found.")
+
+    event_count = db.scalar(
+        select(func.count(StageEvent.id)).where(StageEvent.invoice_id == id)
+    ) or 0
+
+    # Build reasons list from checks if available
+    reasons = []
+    if invoice.checks:
+        for chk in invoice.checks:
+            if isinstance(chk, dict) and chk.get("status") in ("warning", "failed") and chk.get("code"):
+                reasons.append({
+                    "code": chk["code"],
+                    "message": chk.get("message", ""),
+                    "severity": chk.get("outcome", "REVIEW"),
+                })
+
+    return {
+        "id": invoice.id,
+        "filename": invoice.filename,
+        "file_hash": invoice.file_hash,
+        "status": invoice.status,
+        "decision": invoice.decision,
+        "final_status": invoice.final_status,
+        "vendor_id": invoice.vendor_id,
+        "po_number": invoice.po_number,
+        "invoice_number": invoice.invoice_number,
+        "invoice_number_norm": invoice.invoice_number_norm,
+        "invoice_date": invoice.invoice_date,
+        "currency": invoice.currency,
+        "total": float(invoice.total) if invoice.total is not None else None,
+        "extracted": invoice.extracted,
+        "checks": invoice.checks,
+        "reasons": reasons,
+        "explanation": invoice.explanation,
+        "email_draft": invoice.email_draft,
+        "error": invoice.error,
+        "event_count": event_count,
+        "created_at": invoice.created_at.isoformat() if invoice.created_at else None,
+        "finished_at": invoice.finished_at.isoformat() if invoice.finished_at else None,
+    }
+
+
+@router.get("/{id}/events")
+def get_invoice_events(
+    id: str,
+    after_seq: int = Query(0, ge=0),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    """Retrieve stage events for an invoice newer than after_seq.
+    
+    Includes current invoice status so clients can poll cleanly until completion.
+    """
+    invoice = db.get(Invoice, id)
+    if invoice is None:
+        raise HTTPException(status_code=404, detail=f"Invoice '{id}' not found.")
+
+    events = db.execute(
+        select(StageEvent)
+        .where(StageEvent.invoice_id == id, StageEvent.seq > after_seq)
+        .order_by(StageEvent.seq.asc())
+    ).scalars().all()
+
+    return {
+        "invoice_id": invoice.id,
+        "status": invoice.status,
+        "decision": invoice.decision,
+        "events": [
+            {
+                "id": ev.id,
+                "seq": ev.seq,
+                "stage": ev.stage,
+                "status": ev.status,
+                "message": ev.message,
+                "detail": ev.detail,
+                "started_at": ev.started_at.isoformat() if ev.started_at else None,
+                "ended_at": ev.ended_at.isoformat() if ev.ended_at else None,
+            }
+            for ev in events
+        ],
+    }
+
+
+@router.get("/{id}/file")
+def download_invoice_file(
+    id: str,
+    db: Session = Depends(get_db),
+) -> Response:
+    """Download the original uploaded invoice file."""
+    invoice = db.get(Invoice, id)
+    if invoice is None:
+        raise HTTPException(status_code=404, detail=f"Invoice '{id}' not found.")
+    if not invoice.file_bytes:
+        raise HTTPException(status_code=404, detail="File content not available for this invoice.")
+
+    filename = invoice.filename or "invoice.pdf"
+    ext = Path(filename).suffix.lower()
+    media_type_map = {
+        ".pdf": "application/pdf",
+        ".png": "image/png",
+        ".jpg": "image/jpeg",
+        ".jpeg": "image/jpeg",
+    }
+    media_type = media_type_map.get(ext, "application/octet-stream")
+
+    return Response(
+        content=invoice.file_bytes,
+        media_type=media_type,
+        headers={"Content-Disposition": f'inline; filename="{filename}"'},
+    )

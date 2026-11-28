@@ -508,10 +508,12 @@ def check_amounts(
     po: Optional[PurchaseOrder],
     vendor: Optional[Vendor],
     current_invoice_id: Optional[str] = None,
+    duplicate_failed: bool = False,
 ) -> list[CheckResult]:
     """Check line item math, currency match, and PO variance.
     
     Returns 3 CheckResults: amount_math, currency, po_variance.
+    If duplicate_failed is True, po_variance is skipped so duplicates do not consume PO balance.
     """
     results = []
 
@@ -610,7 +612,18 @@ def check_amounts(
         )
 
     # 3. PO Variance
-    if not po:
+    if duplicate_failed:
+        results.append(
+            CheckResult(
+                name="po_variance",
+                status="skipped",
+                outcome=None,
+                code=None,
+                message="Not evaluated: invoice is a duplicate.",
+                details={"reason": "duplicate_invoice"},
+            )
+        )
+    elif not po:
         results.append(
             CheckResult(
                 name="po_variance",
