@@ -24,6 +24,8 @@ _is_postgres = _url.startswith("postgresql")
 if _is_postgres:
     engine = create_engine(
         _url,
+        pool_size=10,
+        max_overflow=20,
         pool_pre_ping=True,
         pool_recycle=300,
     )

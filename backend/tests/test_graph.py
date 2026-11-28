@@ -256,3 +256,195 @@ def test_graph_duplicate_skips_variance_check(graph_db):
         if chk.name == "po_variance":
             assert chk.status == "skipped"
             assert "duplicate" in chk.message.lower()
+
+
+def test_stage_event_order_happy_path(graph_db):
+    """Assert exact stage order for happy path."""
+    with graph_db() as s:
+        inv = Invoice(filename="clean.pdf", file_hash="hash-hp", status="queued", created_at=datetime.now(timezone.utc))
+        s.add(inv)
+        s.commit()
+        inv_id = inv.id
+
+    inv_data = InvoiceData(
+        vendor_name="Northwind Office Supplies",
+        invoice_number="INV-NW-100",
+        invoice_date="2026-03-01",
+        po_reference="PO-2026-1001",
+        total=12312.00,
+        currency="USD",
+        confidence=FieldConfidence(vendor_name=1.0, invoice_number=1.0, invoice_date=1.0, total=1.0),
+    )
+    deps = PipelineDependencies(
+        session_factory=graph_db,
+        stage_min_delay_ms=0,
+        ingest_fn=lambda p, fn: _mock_doc(),
+        extract_fn=lambda doc, session, use_cache=True: (inv_data, "mock", False),
+        explain_fn=lambda f, d: ("Approved.", "template"),
+    )
+    graph = build_graph(deps)
+    graph.invoke({"invoice_id": inv_id})
+
+    with graph_db() as s:
+        events = s.scalars(select(StageEvent).where(StageEvent.invoice_id == inv_id).order_by(StageEvent.seq)).all()
+        pairs = [(e.stage, e.status) for e in events]
+        expected_pairs = [
+            ("read_document", "running"),
+            ("read_document", "passed"),
+            ("extract_fields", "running"),
+            ("extract_fields", "passed"),
+            ("validate_fields", "running"),
+            ("validate_fields", "passed"),
+            ("check_vendor", "running"),
+            ("check_vendor", "passed"),
+            ("check_duplicate", "running"),
+            ("check_duplicate", "passed"),
+            ("match_po", "running"),
+            ("match_po", "passed"),
+            ("check_amounts", "running"),
+            ("check_amounts", "passed"),
+            ("decide", "running"),
+            ("decide", "passed"),
+            ("explain", "running"),
+            ("explain", "passed"),
+            ("save_result", "running"),
+            ("save_result", "passed"),
+        ]
+        assert pairs == expected_pairs
+
+
+def test_stage_event_order_critical_missing(graph_db):
+    """Assert exact stage order for critical missing fields (file 08 route)."""
+    with graph_db() as s:
+        inv = Invoice(filename="missing.pdf", file_hash="hash-cm", status="queued", created_at=datetime.now(timezone.utc))
+        s.add(inv)
+        s.commit()
+        inv_id = inv.id
+
+    inv_data = InvoiceData(
+        vendor_name="Apex Logistics",
+        invoice_number=None,
+        invoice_date=None,
+        total=None,
+        confidence=FieldConfidence(vendor_name=0.9, invoice_number=0.0, invoice_date=0.0, total=0.0),
+    )
+    deps = PipelineDependencies(
+        session_factory=graph_db,
+        stage_min_delay_ms=0,
+        ingest_fn=lambda p, fn: _mock_doc(),
+        extract_fn=lambda doc, session, use_cache=True: (inv_data, "mock", False),
+        explain_fn=lambda f, d: ("Hold.", "template"),
+    )
+    graph = build_graph(deps)
+    graph.invoke({"invoice_id": inv_id})
+
+    with graph_db() as s:
+        events = s.scalars(select(StageEvent).where(StageEvent.invoice_id == inv_id).order_by(StageEvent.seq)).all()
+        pairs = [(e.stage, e.status) for e in events]
+        expected_pairs = [
+            ("read_document", "running"),
+            ("read_document", "passed"),
+            ("extract_fields", "running"),
+            ("extract_fields", "passed"),
+            ("validate_fields", "running"),
+            ("validate_fields", "failed"),
+            ("check_vendor", "skipped"),
+            ("check_duplicate", "skipped"),
+            ("match_po", "skipped"),
+            ("check_amounts", "skipped"),
+            ("decide", "running"),
+            ("decide", "passed"),
+            ("explain", "running"),
+            ("explain", "passed"),
+            ("save_result", "running"),
+            ("save_result", "passed"),
+        ]
+        assert pairs == expected_pairs
+
+
+def test_stage_event_order_unreadable_document(graph_db):
+    """Assert exact stage order for corrupt / unreadable document route."""
+    with graph_db() as s:
+        inv = Invoice(filename="corrupt.pdf", file_hash="hash-bad", status="queued", created_at=datetime.now(timezone.utc))
+        s.add(inv)
+        s.commit()
+        inv_id = inv.id
+
+    empty_doc = ExtractedDocument(
+        text="",
+        method="text_layer",
+        page_count=0,
+        char_count=0,
+        ocr_confidence=None,
+        file_hash="hash-bad",
+        warnings=[],
+    )
+    deps = PipelineDependencies(
+        session_factory=graph_db,
+        stage_min_delay_ms=0,
+        ingest_fn=lambda p, fn: empty_doc,
+        explain_fn=lambda f, d: ("Hold.", "template"),
+    )
+    graph = build_graph(deps)
+    graph.invoke({"invoice_id": inv_id})
+
+    with graph_db() as s:
+        events = s.scalars(select(StageEvent).where(StageEvent.invoice_id == inv_id).order_by(StageEvent.seq)).all()
+        pairs = [(e.stage, e.status) for e in events]
+        expected_pairs = [
+            ("read_document", "running"),
+            ("read_document", "failed"),
+            ("extract_fields", "skipped"),
+            ("validate_fields", "skipped"),
+            ("check_vendor", "skipped"),
+            ("check_duplicate", "skipped"),
+            ("match_po", "skipped"),
+            ("check_amounts", "skipped"),
+            ("decide", "running"),
+            ("decide", "passed"),
+            ("explain", "running"),
+            ("explain", "passed"),
+            ("save_result", "running"),
+            ("save_result", "passed"),
+        ]
+        assert pairs == expected_pairs
+
+
+def test_stage_event_order_injected_node_exception(graph_db):
+    """Assert exact stage order when a node raises an injected exception."""
+    with graph_db() as s:
+        inv = Invoice(filename="error.pdf", file_hash="hash-err", status="queued", created_at=datetime.now(timezone.utc))
+        s.add(inv)
+        s.commit()
+        inv_id = inv.id
+
+    def exploding_extractor(*args, **kwargs):
+        raise RuntimeError("Injected extractor failure")
+
+    deps = PipelineDependencies(
+        session_factory=graph_db,
+        stage_min_delay_ms=0,
+        ingest_fn=lambda p, fn: _mock_doc(),
+        extract_fn=exploding_extractor,
+        explain_fn=lambda f, d: ("Hold.", "template"),
+    )
+    graph = build_graph(deps)
+    res = graph.invoke({"invoice_id": inv_id})
+    assert res["decision"].decision == Decision.HOLD
+
+    with graph_db() as s:
+        events = s.scalars(select(StageEvent).where(StageEvent.invoice_id == inv_id).order_by(StageEvent.seq)).all()
+        pairs = [(e.stage, e.status) for e in events]
+        expected_pairs = [
+            ("read_document", "running"),
+            ("read_document", "passed"),
+            ("extract_fields", "running"),
+            ("extract_fields", "failed"),
+            ("decide", "running"),
+            ("decide", "passed"),
+            ("explain", "running"),
+            ("explain", "passed"),
+            ("save_result", "running"),
+            ("save_result", "passed"),
+        ]
+        assert pairs == expected_pairs

@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 
 from app.database import SessionLocal
 from app.models import Invoice, ReviewAction, StageEvent
+from app.pipeline.event_writer import EventWriter
 from app.pipeline.graph import PipelineDependencies, build_graph
 from app.pipeline.types import Decision
 
@@ -71,11 +72,33 @@ def run_pipeline(
     """
     session_factory = deps.session_factory if (deps and deps.session_factory) else SessionLocal
 
+    # Determine if synchronous event writer should be used (e.g. in tests using SQLite)
+    sync_mode = False
+    try:
+        from app.database import engine
+        if engine.dialect.name == "sqlite":
+            sync_mode = True
+    except Exception:
+        pass
+
+    if deps and deps.event_writer is not None:
+        writer = deps.event_writer
+        owns_writer = False
+    else:
+        writer = EventWriter(session_factory=session_factory, sync_mode=sync_mode)
+        owns_writer = True
+        if deps is None:
+            deps = PipelineDependencies(session_factory=session_factory, event_writer=writer)
+        else:
+            deps.event_writer = writer
+
     with _pipeline_lock:
         with session_factory() as session:
             inv = session.get(Invoice, invoice_id)
             if not inv:
                 logger.error(f"Cannot run pipeline: Invoice {invoice_id} not found in database.")
+                if owns_writer:
+                    writer.close()
                 return {"error": f"Invoice {invoice_id} not found", "invoice_id": invoice_id}
             inv.status = "processing"
             session.commit()
@@ -97,22 +120,27 @@ def run_pipeline(
                     session.commit()
             return {"error": str(e), "invoice_id": invoice_id}
         finally:
-            with session_factory() as session:
-                inv = session.get(Invoice, invoice_id)
-                if inv and inv.status == "processing":
-                    inv.status = "completed"
-                    inv.decision = Decision.HOLD.value
-                    inv.final_status = "ON_HOLD"
-                    inv.finished_at = datetime.now(timezone.utc)
-                    session.commit()
+            if owns_writer:
+                try:
+                    writer.flush()
+                except Exception as ex:
+                    logger.warning(f"Error flushing event writer: {ex}")
+                finally:
+                    writer.close()
 
 
 def reset_demo_data(session: Session) -> None:
     """Clear all processed invoice data, review actions, and stage events.
     
     Retains reference data (Vendors, Purchase Orders, PO Lines) and LLM ExtractionCache.
+    If reference data is missing (e.g. in fresh SQLite demo mode), auto-seeds it.
     """
     session.execute(delete(ReviewAction))
     session.execute(delete(StageEvent))
     session.execute(delete(Invoice))
     session.commit()
+
+    from app.models import Vendor
+    if session.query(Vendor).count() == 0:
+        from scripts.seed_db import _seed_reference_data
+        _seed_reference_data(session)

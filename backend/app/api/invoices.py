@@ -10,7 +10,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.models import Invoice, StageEvent
+from app.models import Invoice, PurchaseOrder, StageEvent
 from app.pipeline import runner
 
 router = APIRouter(prefix="/invoices")
@@ -109,14 +109,69 @@ def get_invoice_detail(
 
     # Build reasons list from checks if available
     reasons = []
+    duplicate_of = None
+    po_inferred = False
+    explanation_source = "template"
+
     if invoice.checks:
         for chk in invoice.checks:
-            if isinstance(chk, dict) and chk.get("status") in ("warning", "failed") and chk.get("code"):
-                reasons.append({
-                    "code": chk["code"],
-                    "message": chk.get("message", ""),
-                    "severity": chk.get("outcome", "REVIEW"),
-                })
+            if isinstance(chk, dict):
+                if chk.get("status") in ("warning", "failed") and chk.get("code"):
+                    reasons.append({
+                        "code": chk["code"],
+                        "message": chk.get("message", ""),
+                        "severity": chk.get("outcome", "REVIEW"),
+                    })
+                if chk.get("name") == "check_duplicate" and chk.get("details", {}).get("original_invoice_id"):
+                    duplicate_of = {
+                        "id": chk["details"]["original_invoice_id"],
+                        "invoice_number": chk["details"].get("original_invoice_number"),
+                    }
+                if chk.get("name") == "match_po" and chk.get("details", {}).get("reason") == "inferred_by_amount_and_items":
+                    po_inferred = True
+
+    # Find explanation source from stage_events if available
+    explain_ev = db.scalar(
+        select(StageEvent).where(
+            StageEvent.invoice_id == id,
+            StageEvent.stage == "explain",
+            StageEvent.status == "passed",
+        )
+    )
+    if explain_ev and explain_ev.detail and isinstance(explain_ev.detail, dict):
+        explanation_source = explain_ev.detail.get("source", "template")
+
+    # Build po object if po_number exists
+    po_obj = None
+    if invoice.po_number:
+        po_row = db.get(PurchaseOrder, invoice.po_number)
+        if po_row:
+            approved_invoices = db.scalars(
+                select(Invoice).where(
+                    Invoice.po_number == invoice.po_number,
+                    Invoice.id != invoice.id,
+                    (Invoice.final_status == "APPROVED") | ((Invoice.final_status.is_(None)) & (Invoice.decision == "APPROVE")),
+                )
+            ).all()
+            approved_cents = sum(int(round(float(inv.total) * 100)) for inv in approved_invoices if inv.total is not None)
+            po_obj = {
+                "number": po_row.po_number,
+                "total": float(po_row.amount) if po_row.amount is not None else None,
+                "approved_to_date": float(approved_cents / 100.0),
+                "inferred": po_inferred,
+            }
+        else:
+            po_obj = {
+                "number": invoice.po_number,
+                "total": None,
+                "approved_to_date": 0.0,
+                "inferred": po_inferred,
+            }
+
+    # Processing ms = wall-clock duration of pipeline
+    processing_ms = None
+    if invoice.finished_at and invoice.created_at:
+        processing_ms = int(round((invoice.finished_at - invoice.created_at).total_seconds() * 1000))
 
     return {
         "id": invoice.id,
@@ -127,6 +182,8 @@ def get_invoice_detail(
         "final_status": invoice.final_status,
         "vendor_id": invoice.vendor_id,
         "po_number": invoice.po_number,
+        "po": po_obj,
+        "duplicate_of": duplicate_of,
         "invoice_number": invoice.invoice_number,
         "invoice_number_norm": invoice.invoice_number_norm,
         "invoice_date": invoice.invoice_date,
@@ -136,11 +193,13 @@ def get_invoice_detail(
         "checks": invoice.checks,
         "reasons": reasons,
         "explanation": invoice.explanation,
+        "explanation_source": explanation_source,
         "email_draft": invoice.email_draft,
         "error": invoice.error,
-        "event_count": event_count,
+        "events_count": event_count,
         "created_at": invoice.created_at.isoformat() if invoice.created_at else None,
         "finished_at": invoice.finished_at.isoformat() if invoice.finished_at else None,
+        "processing_ms": processing_ms,
     }
 
 

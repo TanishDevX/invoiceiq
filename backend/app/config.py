@@ -23,7 +23,8 @@ class Settings(BaseSettings):
     GROQ_API_KEY: str = ""
     LLM_MODEL: str = "openai/gpt-oss-120b"
     LLM_FALLBACK_MODEL: str = "openai/gpt-oss-20b"
-    STAGE_MIN_DELAY_MS: int = 400
+    STAGE_MIN_DELAY_MS: int = 0
+    STAGE_DELAY_MS: int = 0
 
 
 settings = Settings()

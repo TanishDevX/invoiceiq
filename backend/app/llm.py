@@ -207,8 +207,10 @@ def explain_decision(facts: dict) -> str:
     matched_po_id = facts.get("po_id")
     if matched_po_id:
         po_info = f"{matched_po_id} (Inferred: {facts.get('po_inferred', False)})"
+    elif any(c.get("name") == "match_po" for c in facts.get("checks_not_evaluated", [])):
+        po_info = "Not evaluated (bypassed)"
     else:
-        po_info = "Not matched"
+        po_info = "None (no matching PO found)"
 
     messages = prompt_template.format_messages(
         decision=facts.get("decision", "REVIEW"),

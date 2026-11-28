@@ -59,6 +59,20 @@ def patch_engine(engine_override):
     Base.metadata.drop_all(bind=engine_override)
 
 
+@pytest.fixture(autouse=True)
+def assert_sqlite_dialect():
+    """Autouse fixture asserting that every test runs exclusively against SQLite."""
+    import os
+    env_url = os.environ.get("DATABASE_URL", "")
+    if "sqlite" not in env_url.lower():
+        pytest.exit(f"FATAL: DATABASE_URL must be sqlite in tests, got: '{env_url}'! Aborting test run immediately.", returncode=2)
+    import app.database as db_module
+    dialect_name = db_module.engine.dialect.name
+    if dialect_name != "sqlite":
+        pytest.exit(f"FATAL: Tests must run against sqlite, but engine dialect is '{dialect_name}'! Aborting test run immediately.", returncode=2)
+    yield
+
+
 @pytest.fixture()
 def db_session(patch_engine, engine_override):
     """Return a fresh session that is rolled back after each test."""
