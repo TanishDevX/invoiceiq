@@ -167,3 +167,65 @@ def list_available_models() -> list[str]:
     resp.raise_for_status()
     data = resp.json()
     return [m["id"] for m in data.get("data", [])]
+
+
+# ---------------------------------------------------------------------------
+# Decision Explanation
+# ---------------------------------------------------------------------------
+
+def explain_decision(facts: dict) -> str:
+    """Explain an already made invoice decision to an AP clerk in 2-4 sentences.
+    
+    Uses ChatPromptTemplate and primary/fallback model plumbing.
+    """
+    from langchain_core.prompts import ChatPromptTemplate  # type: ignore
+
+    system_msg = (
+        "You explain an invoice decision to an AP clerk in 2-4 plain sentences. "
+        "The decision is final and already made; never change, soften or second-guess it; "
+        "only use the provided facts; cite concrete numbers."
+    )
+    user_msg = (
+        "Explain this invoice decision based strictly on these facts:\n"
+        "Decision: {decision}\n"
+        "Vendor: {vendor_name}\n"
+        "Invoice Number: {invoice_number}\n"
+        "Date: {invoice_date}\n"
+        "Total: {total} {currency}\n"
+        "PO Reference: {po_reference}\n"
+        "Matched PO ID: {po_id}\n"
+        "PO Inferred: {po_inferred}\n"
+        "Reasons: {reasons}\n"
+    )
+
+    prompt_template = ChatPromptTemplate.from_messages([
+        ("system", system_msg),
+        ("human", user_msg),
+    ])
+
+    messages = prompt_template.format_messages(
+        decision=facts.get("decision", "REVIEW"),
+        vendor_name=facts.get("vendor_name") or "Unknown",
+        invoice_number=facts.get("invoice_number") or "N/A",
+        invoice_date=facts.get("invoice_date") or "N/A",
+        total=facts.get("total") or "0.00",
+        currency=facts.get("currency") or "USD",
+        po_reference=facts.get("po_reference") or "None",
+        po_id=facts.get("po_id") or "None",
+        po_inferred=facts.get("po_inferred", False),
+        reasons=json.dumps(facts.get("reasons", [])),
+    )
+
+    primary_model = settings.LLM_MODEL
+    fallback_model = settings.LLM_FALLBACK_MODEL
+
+    try:
+        llm = get_chat_model(primary_model)
+        resp = llm.invoke(messages)
+        return resp.content.strip()
+    except Exception as e:
+        logger.warning("explain_decision with primary model failed (%s), trying fallback", e)
+        llm = get_chat_model(fallback_model)
+        resp = llm.invoke(messages)
+        return resp.content.strip()
+
