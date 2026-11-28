@@ -3,9 +3,11 @@ from __future__ import annotations
 
 import asyncio
 from contextlib import asynccontextmanager
+from pathlib import Path
 
-from fastapi import APIRouter, FastAPI
-from fastapi.responses import JSONResponse
+from fastapi import APIRouter, FastAPI, Request
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 
 from app.api.admin import router as admin_router
 from app.api.dashboard import router as dashboard_router
@@ -15,6 +17,8 @@ from app.api.samples import router as samples_router
 from app.config import settings
 from app import database as db
 from app.schemas import HealthResponse
+
+DIST_DIR = Path(__file__).resolve().parent.parent.parent / "frontend" / "dist"
 
 
 @asynccontextmanager
@@ -70,3 +74,25 @@ api_router.include_router(dashboard_router, tags=["dashboard"])
 api_router.include_router(admin_router, tags=["admin"])
 api_router.include_router(meta_router, tags=["meta"])
 app.include_router(api_router)
+
+
+# Serve React SPA from frontend/dist if it exists (never shadows /api)
+if DIST_DIR.is_dir():
+    # Mount static assets (JS/CSS/etc.)
+    _assets_dir = DIST_DIR / "assets"
+    if _assets_dir.is_dir():
+        app.mount("/assets", StaticFiles(directory=str(_assets_dir)), name="assets")
+
+    @app.get("/{full_path:path}", include_in_schema=False)
+    async def spa_fallback(request: Request, full_path: str):
+        # Let /api and /docs pass through to their own handlers (already registered above)
+        if full_path.startswith("api/") or full_path.startswith("docs") or full_path.startswith("openapi"):
+            from fastapi.responses import Response
+            return Response(status_code=404)
+        # Serve specific static files if they exist in dist
+        candidate = DIST_DIR / full_path
+        if candidate.is_file():
+            return FileResponse(str(candidate))
+        # SPA fallback: serve index.html for any other path
+        return FileResponse(str(DIST_DIR / "index.html"))
+
