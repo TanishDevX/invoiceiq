@@ -1,0 +1,62 @@
+[
+  {
+    "file": "01_inv_northwind_clean.pdf",
+    "scenario": "Clean match \u2013 amounts and PO align exactly",
+    "expected_decision": "APPROVE",
+    "notes": "Process BEFORE 07 to establish the duplicate baseline."
+  },
+  {
+    "file": "02_inv_brightline_variance.pdf",
+    "scenario": "Invoice total ($8,962.50) is 2.43% above PO amount ($8,750.00)",
+    "expected_decision": "REVIEW",
+    "notes": "Tolerance check: over-billing by 2.43%."
+  },
+  {
+    "file": "03_inv_meridian_split_1.pdf",
+    "scenario": "Split PO instalment 1 of 3 ($20,000 of $50,000)",
+    "expected_decision": "APPROVE",
+    "notes": "Process 03 -> 04 -> 05 in order for cumulative balance tracking."
+  },
+  {
+    "file": "04_inv_meridian_split_2.pdf",
+    "scenario": "Split PO instalment 2 of 3 ($20,000; cumulative $40,000)",
+    "expected_decision": "APPROVE",
+    "notes": "Cumulative $40,000 still within $50,000 PO."
+  },
+  {
+    "file": "05_inv_meridian_split_3.pdf",
+    "scenario": "Split PO instalment 3 of 3 ($15,000; cumulative $55,000 vs PO $50,000)",
+    "expected_decision": "REJECT",
+    "notes": "Cumulative total exceeds PO by $5,000."
+  },
+  {
+    "file": "06_inv_orion_scanned.pdf",
+    "scenario": "Scanned image-only PDF; no PO reference on document",
+    "expected_decision": "REVIEW",
+    "notes": "PO must be inferred from vendor lookup -> PO-2026-1006."
+  },
+  {
+    "file": "07_inv_northwind_duplicate.pdf",
+    "scenario": "Duplicate of invoice 01 in different layout (number: INV2026-0412)",
+    "expected_decision": "REJECT",
+    "notes": "Must process AFTER 01. Normalised invoice number matches INV-2026-0412."
+  },
+  {
+    "file": "08_inv_apex_missing_fields.pdf",
+    "scenario": "Invoice number and date are absent",
+    "expected_decision": "HOLD",
+    "notes": "Cannot approve without invoice number and date."
+  },
+  {
+    "file": "09_inv_zenith_unknown_vendor.pdf",
+    "scenario": "Vendor Zenith Ventures LLC is not in the vendor master",
+    "expected_decision": "REJECT",
+    "notes": "Also references PO-2026-1007 which belongs to Helios IT Consulting."
+  },
+  {
+    "file": "10_inv_vertex_tax_embedded.pdf",
+    "scenario": "Single bundled line; tax included in total (no separate tax line)",
+    "expected_decision": "APPROVE",
+    "notes": "Total $18,000 matches PO-2026-1005 exactly."
+  }
+]

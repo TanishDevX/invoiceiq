@@ -1,0 +1,10 @@
+po_number,vendor_id,description,amount,currency,status,issued_date
+PO-2026-1001,V001,Office furniture & supplies,12312.00,USD,open,2026-09-01
+PO-2026-1002,V002,Freight & logistics services Q4,8750.00,USD,open,2026-09-01
+PO-2026-1003,V003,Cloud hosting monthly retainer,24000.00,USD,open,2026-09-01
+PO-2026-1004,V004,Facilities maintenance annual contract,50000.00,USD,open,2026-09-01
+PO-2026-1005,V005,Marketing campaign services Q4,18000.00,USD,open,2026-09-01
+PO-2026-1006,V006,Corrugated packaging materials,9600.00,USD,open,2026-09-01
+PO-2026-1007,V007,IT consulting 120 hrs,18000.00,USD,open,2026-09-01
+PO-2026-1008,V001,Printer cartridges & toner,1850.00,USD,open,2026-09-01
+PO-2026-1009,V006,Pallets & stretch wrap,4200.00,USD,open,2026-09-01

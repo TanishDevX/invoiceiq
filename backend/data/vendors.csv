@@ -1,0 +1,9 @@
+id,name,aliases,status,currency
+V001,Northwind Office Supplies Inc.,Northwind Office Supplies|Northwind Office,approved,USD
+V002,Brightline Logistics LLC,,approved,USD
+V003,Apex Cloud Services Ltd,,approved,USD
+V004,Meridian Facilities Management,,approved,USD
+V005,Vertex Marketing Agency,,approved,USD
+V006,Orion Packaging Co.,,approved,USD
+V007,Helios IT Consulting,,approved,USD
+V008,Quickfix Trading Co.,,blocked,USD
