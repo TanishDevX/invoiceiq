@@ -1,0 +1,90 @@
+[
+  {
+    "file": "01_inv_northwind_clean.pdf",
+    "vendor_name": "Northwind Office Supplies Inc.",
+    "invoice_number": "INV-2026-0412",
+    "invoice_date": "2026-11-03",
+    "po_reference": "PO-2026-1001",
+    "total": 12312.00,
+    "subtotal": 11400.00,
+    "tax_amount": 912.00,
+    "line_item_count": 3
+  },
+  {
+    "file": "02_inv_brightline_variance.pdf",
+    "vendor_name": "Brightline Logistics LLC",
+    "invoice_number": "BL-88317",
+    "invoice_date": "2026-11-05",
+    "po_reference": "PO-2026-1002",
+    "total": 8962.50,
+    "line_item_count": 3
+  },
+  {
+    "file": "03_inv_meridian_split_1.pdf",
+    "vendor_name": "Meridian Facilities Management",
+    "invoice_number": "MFM-2026-117",
+    "invoice_date": "2026-10-31",
+    "po_reference": "PO-2026-1004",
+    "total": 20000.00
+  },
+  {
+    "file": "04_inv_meridian_split_2.pdf",
+    "vendor_name": "Meridian Facilities Management",
+    "invoice_number": "MFM-2026-131",
+    "invoice_date": "2026-11-14",
+    "po_reference": "PO-2026-1004",
+    "total": 20000.00
+  },
+  {
+    "file": "05_inv_meridian_split_3.pdf",
+    "vendor_name": "Meridian Facilities Management",
+    "invoice_number": "MFM-2026-142",
+    "invoice_date": "2026-11-24",
+    "po_reference": "PO-2026-1004",
+    "total": 15000.00
+  },
+  {
+    "file": "06_inv_orion_scanned.pdf",
+    "vendor_name": "Orion Packaging Co.",
+    "invoice_number": "ORN-5521",
+    "invoice_date": "2026-11-10",
+    "po_reference": null,
+    "total": 9600.00,
+    "line_item_count": 2
+  },
+  {
+    "file": "07_inv_northwind_duplicate.pdf",
+    "vendor_name": "Northwind Office Supplies Inc.",
+    "invoice_number": "INV2026-0412",
+    "invoice_date": "2026-11-03",
+    "po_reference": "PO-2026-1001",
+    "total": 12312.00
+  },
+  {
+    "file": "08_inv_apex_missing_fields.pdf",
+    "vendor_name": "Apex Cloud Services Ltd",
+    "invoice_number": null,
+    "invoice_date": null,
+    "po_reference": "PO-2026-1003",
+    "total": 2000.00
+  },
+  {
+    "file": "09_inv_zenith_unknown_vendor.pdf",
+    "vendor_name": "Zenith Ventures LLC",
+    "invoice_number": "INV-7781",
+    "invoice_date": "2026-11-12",
+    "po_reference": "PO-2026-1007",
+    "total": 4500.00
+  },
+  {
+    "file": "10_inv_vertex_tax_embedded.pdf",
+    "vendor_name": "Vertex Marketing Agency",
+    "invoice_number": "VMA-2290",
+    "invoice_date": "2026-11-18",
+    "po_reference": "PO-2026-1005",
+    "total": 18000.00,
+    "subtotal": null,
+    "tax_amount": null,
+    "tax_inclusive": true
+  }
+]

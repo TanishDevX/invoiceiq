@@ -68,3 +68,60 @@ class HealthResponse(BaseModel):
     dialect: str
     llm_configured: bool
     message: Optional[str] = None
+
+
+# ---------------------------------------------------------------------------
+# Phase 2: LLM Extraction models
+# ---------------------------------------------------------------------------
+
+from pydantic import Field, field_validator
+
+
+class LineItem(BaseModel):
+    description: str
+    quantity: Optional[float] = None
+    unit_price: Optional[float] = None
+    amount: Optional[float] = None
+
+
+class FieldConfidence(BaseModel):
+    vendor_name: float = Field(ge=0.0, le=1.0)
+    invoice_number: float = Field(ge=0.0, le=1.0)
+    invoice_date: float = Field(ge=0.0, le=1.0)
+    total: float = Field(ge=0.0, le=1.0)
+
+
+class Evidence(BaseModel):
+    field: str
+    snippet: str
+
+
+class InvoiceData(BaseModel):
+    """Structured data extracted from an invoice by the LLM."""
+    vendor_name: Optional[str] = None
+    bill_to_name: Optional[str] = None
+    invoice_number: Optional[str] = None
+    invoice_date: Optional[str] = None      # ISO YYYY-MM-DD
+    due_date: Optional[str] = None
+    po_reference: Optional[str] = None
+    currency: Optional[str] = None          # ISO code, e.g. "USD"
+    subtotal: Optional[float] = None
+    tax_amount: Optional[float] = None
+    total: Optional[float] = None
+    tax_inclusive: Optional[bool] = None
+    line_items: list[LineItem] = Field(default_factory=list)
+    confidence: FieldConfidence = Field(
+        default_factory=lambda: FieldConfidence(
+            vendor_name=0.0, invoice_number=0.0, invoice_date=0.0, total=0.0
+        )
+    )
+    evidence: list[Evidence] = Field(default_factory=list)
+    notes: Optional[str] = None
+
+
+class ExtractionResult(BaseModel):
+    data: InvoiceData
+    model_used: str
+    from_cache: bool
+    strategy: str
+    latency_ms: int

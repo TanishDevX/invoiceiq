@@ -1,15 +1,30 @@
 """pytest fixtures shared by all tests."""
 from __future__ import annotations
 
+import os
 import sys
 from pathlib import Path
 
 import pytest
-from sqlalchemy import create_engine, event
+from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
 # Ensure backend/ is on sys.path so `from app import …` works
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+
+def pytest_configure(config):
+    config.addinivalue_line("markers", "llm: live LLM tests (skipped unless RUN_LLM_TESTS=1)")
+
+
+def pytest_collection_modifyitems(config, items):
+    """Skip llm-marked tests unless RUN_LLM_TESTS=1."""
+    if os.environ.get("RUN_LLM_TESTS") == "1":
+        return
+    skip_llm = pytest.mark.skip(reason="Set RUN_LLM_TESTS=1 to run live LLM tests")
+    for item in items:
+        if "llm" in item.keywords:
+            item.add_marker(skip_llm)
 
 
 @pytest.fixture(scope="session")

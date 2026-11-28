@@ -75,6 +75,10 @@ def test_reset_demo_keeps_extraction_cache(db_session):
     from scripts.seed_db import reset_demo_data
     from datetime import datetime, timezone
 
+    # Clear any leftover cache entries from other tests
+    db_session.query(ExtractionCache).delete()
+    db_session.commit()
+
     _run_seed(db_session)
 
     # Insert a cache row
