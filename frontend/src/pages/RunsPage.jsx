@@ -142,7 +142,16 @@ export default function RunsPage() {
                     <td className="px-4 py-3 text-gray-600 max-w-xs truncate">{inv.vendor_name || '—'}</td>
                     <td className="px-4 py-3 text-gray-600 font-mono text-xs">{inv.invoice_number || '—'}</td>
                     <td className="px-4 py-3 text-right text-gray-800">{inv.total != null ? formatMoney(inv.total, inv.currency) : '—'}</td>
-                    <td className="px-4 py-3">{inv.decision ? <DecisionBadge decision={inv.decision} size="sm" /> : <span className="text-gray-400">—</span>}</td>
+                    <td className="px-4 py-3">
+                      <div className="flex flex-col gap-1">
+                        {inv.decision ? <DecisionBadge decision={inv.decision} size="sm" /> : <span className="text-gray-400">—</span>}
+                        {inv.reviewed_by && (
+                          <span className={`text-[10px] font-semibold ${inv.review_action === 'approve' ? 'text-emerald-700' : 'text-red-700'}`}>
+                            Human: {inv.review_action === 'approve' ? 'Approved' : 'Rejected'}
+                          </span>
+                        )}
+                      </div>
+                    </td>
                     <td className="px-4 py-3">
                       <Badge color={inv.status === 'processing' || inv.status === 'queued' ? 'blue' : inv.status === 'completed' ? 'green' : 'gray'}>
                         {inv.status}

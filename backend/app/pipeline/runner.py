@@ -41,6 +41,12 @@ def create_invoice(
             detail=f"Unsupported media type '{ext}'. Allowed types: {', '.join(sorted(ALLOWED_EXTENSIONS))}",
         )
 
+    if not file_bytes or len(file_bytes) == 0:
+        raise HTTPException(
+            status_code=400,
+            detail="Uploaded file is empty (0 bytes). Please upload a valid document.",
+        )
+
     if len(file_bytes) > MAX_FILE_SIZE_BYTES:
         raise HTTPException(
             status_code=413,

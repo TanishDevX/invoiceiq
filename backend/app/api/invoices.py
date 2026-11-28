@@ -10,8 +10,11 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.models import Invoice, PurchaseOrder, StageEvent
+from app.models import Invoice, PurchaseOrder, ReviewAction, StageEvent
 from app.pipeline import runner
+from app.pipeline.config import VARIANCE_WARN_THRESHOLD
+from app.pipeline.normalize import to_cents
+from app.schemas import ReviewRequest
 
 router = APIRouter(prefix="/invoices")
 
@@ -67,6 +70,10 @@ def list_invoices(
         Invoice.invoice_date,
         Invoice.currency,
         Invoice.total,
+        Invoice.reviewed_by,
+        Invoice.reviewed_at,
+        Invoice.review_action,
+        Invoice.review_note,
         Invoice.created_at,
         Invoice.finished_at,
         Invoice.error,
@@ -85,6 +92,8 @@ def list_invoices(
         item = dict(row)
         if item["total"] is not None:
             item["total"] = float(item["total"])
+        if item.get("reviewed_at") is not None:
+            item["reviewed_at"] = item["reviewed_at"].isoformat()
         if item["created_at"] is not None:
             item["created_at"] = item["created_at"].isoformat()
         if item["finished_at"] is not None:
@@ -196,6 +205,10 @@ def get_invoice_detail(
         "explanation_source": explanation_source,
         "email_draft": invoice.email_draft,
         "error": invoice.error,
+        "reviewed_by": invoice.reviewed_by,
+        "reviewed_at": invoice.reviewed_at.isoformat() if invoice.reviewed_at else None,
+        "review_action": invoice.review_action,
+        "review_note": invoice.review_note,
         "events_count": event_count,
         "created_at": invoice.created_at.isoformat() if invoice.created_at else None,
         "finished_at": invoice.finished_at.isoformat() if invoice.finished_at else None,
@@ -270,3 +283,139 @@ def download_invoice_file(
         media_type=media_type,
         headers={"Content-Disposition": f'inline; filename="{filename}"'},
     )
+
+
+@router.post("/{id}/review")
+def review_invoice(
+    id: str,
+    req: ReviewRequest,
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    """Human review decision (approve or reject) for an invoice in PENDING_REVIEW status."""
+    from datetime import datetime, timezone
+    from app.pipeline.event_writer import EventWriter
+
+    action = req.action.strip().lower()
+    if action not in ("approve", "reject"):
+        raise HTTPException(
+            status_code=422,
+            detail="Invalid review action. Allowed actions are 'approve' or 'reject'.",
+        )
+
+    if action == "reject" and not (req.note and req.note.strip()):
+        raise HTTPException(
+            status_code=422,
+            detail="A note is required when rejecting an invoice in review.",
+        )
+
+    # Acquire pipeline lock for atomic transaction and serialization
+    with runner._pipeline_lock:
+        invoice = db.get(Invoice, id)
+        if invoice is None:
+            raise HTTPException(status_code=404, detail=f"Invoice '{id}' not found.")
+
+        if invoice.final_status != "PENDING_REVIEW":
+            raise HTTPException(
+                status_code=409,
+                detail={
+                    "error": f"Invoice cannot be reviewed in status '{invoice.final_status}'. Allowed only when final_status is 'PENDING_REVIEW'.",
+                    "current_status": invoice.final_status,
+                },
+            )
+
+        now = datetime.now(timezone.utc)
+
+        if action == "approve":
+            # If invoice is associated with a PO, check remaining balance
+            # Uses the same PO-balance variance logic as the pipeline (VARIANCE_WARN_THRESHOLD = 5%)
+            if invoice.po_number:
+                po = db.get(PurchaseOrder, invoice.po_number)
+                if po and po.amount is not None:
+                    po_total_cents = to_cents(po.amount)
+                    inv_total_cents = to_cents(invoice.total) if invoice.total is not None else 0
+
+                    # Calculate approved so far on this PO (excluding this invoice)
+                    prior_approved = db.scalars(
+                        select(Invoice).where(
+                            Invoice.po_number == invoice.po_number,
+                            Invoice.id != invoice.id,
+                            (Invoice.final_status == "APPROVED") | (
+                                (Invoice.final_status.is_(None)) & (Invoice.decision == "APPROVE")
+                            ),
+                        )
+                    ).all()
+                    approved_cents = sum(to_cents(inv.total) for inv in prior_approved if inv.total is not None)
+                    cumulative_cents = approved_cents + inv_total_cents
+
+                    # Pipeline allows up to VARIANCE_WARN_THRESHOLD (5%) for human review acceptance
+                    max_allowed_cents = int(round(po_total_cents * (1.0 + VARIANCE_WARN_THRESHOLD)))
+
+                    if cumulative_cents > max_allowed_cents:
+                        remaining_cents = max(0, max_allowed_cents - approved_cents)
+                        raise HTTPException(
+                            status_code=409,
+                            detail={
+                                "error": f"insufficient PO balance: remaining balance (including variance tolerance) is ${remaining_cents/100:.2f}, but invoice requires ${inv_total_cents/100:.2f}.",
+                                "current_status": invoice.final_status,
+                                "po_number": po.po_number,
+                                "remaining_balance": float(remaining_cents / 100),
+                            },
+                        )
+
+            invoice.final_status = "APPROVED"
+            out_status = "passed"
+            msg = f"Invoice approved by reviewer '{req.reviewer}'."
+        else:
+            invoice.final_status = "REJECTED"
+            out_status = "failed"
+            msg = f"Invoice rejected by reviewer '{req.reviewer}'."
+
+        invoice.reviewed_by = req.reviewer
+        invoice.reviewed_at = now
+        invoice.review_action = action
+        invoice.review_note = req.note.strip() if req.note else None
+
+        # Record in review_actions table
+        ra = ReviewAction(
+            invoice_id=invoice.id,
+            outcome=action.upper(),
+            note=invoice.review_note,
+            created_at=now,
+        )
+        db.add(ra)
+
+        # Get max seq for stage_events and record human_review event
+        max_seq = db.scalar(
+            select(func.max(StageEvent.seq)).where(StageEvent.invoice_id == invoice.id)
+        ) or 0
+        new_seq = max_seq + 1
+
+        # Record StageEvent directly using the current session
+        se = StageEvent(
+            invoice_id=invoice.id,
+            seq=new_seq,
+            stage="human_review",
+            status=out_status,
+            message=msg,
+            detail={
+                "action": action,
+                "reviewer": req.reviewer,
+                "note": invoice.review_note,
+                "final_status": invoice.final_status,
+            },
+            started_at=now,
+            ended_at=now,
+        )
+        db.add(se)
+        db.commit()
+
+        return {
+            "status": "ok",
+            "invoice_id": invoice.id,
+            "decision": invoice.decision,
+            "final_status": invoice.final_status,
+            "reviewed_by": invoice.reviewed_by,
+            "reviewed_at": invoice.reviewed_at.isoformat() if invoice.reviewed_at else None,
+            "review_action": invoice.review_action,
+            "review_note": invoice.review_note,
+        }

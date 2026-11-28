@@ -411,7 +411,7 @@ Loads the specified sample file directly from disk and submits it to the pipelin
 ```http
 GET /api/dashboard/summary
 ```
-Aggregated AP overview metrics: total counts, decision breakdown, and top rejection reasons.
+Aggregated AP overview metrics: total counts, decision breakdown, final statuses, pending review count, human overrides count, auto-approve rate, and top rejection reasons.
 
 #### Response (200 OK)
 ```json
@@ -426,6 +426,15 @@ Aggregated AP overview metrics: total counts, decision breakdown, and top reject
     "HOLD": 1,
     "REJECT": 3
   },
+  "by_final_status": {
+    "APPROVED": 5,
+    "PENDING_REVIEW": 0,
+    "ON_HOLD": 1,
+    "REJECTED": 4
+  },
+  "pending_review_count": 0,
+  "human_overrides": 2,
+  "auto_approve_rate": 0.4,
   "top_reasons": [
     {
       "code": "DUPLICATE",
@@ -446,7 +455,84 @@ Aggregated AP overview metrics: total counts, decision breakdown, and top reject
 
 ---
 
-### 3.10 Admin Reset
+### 3.10 Human Review Centre
+```http
+POST /api/invoices/{id}/review
+```
+Allows an AP reviewer to manually approve or reject an invoice whose `final_status == "PENDING_REVIEW"`.
+All review operations run under the server pipeline lock in a single database transaction.
+
+#### Concurrency Behavior
+- Concurrent review calls or uploads serialize cleanly across requests via server-side locking (`_pipeline_lock`).
+- When a lock is held, incoming review requests wait for the transaction to complete rather than raising unhandled errors.
+
+#### Request Body
+```json
+{
+  "action": "approve",
+  "reviewer": "ops-manager",
+  "note": "Price variance accepted per manager approval."
+}
+```
+*Fields:*
+- `action` (string, required): Either `"approve"` or `"reject"`.
+- `note` (string): Required when action is `"reject"`, optional when action is `"approve"`.
+- `reviewer` (string, optional): Reviewer identifier. Default `"demo-user"`.
+
+#### Approve Action Behavior
+- Transitions `final_status` from `"PENDING_REVIEW"` to `"APPROVED"`.
+- Machine decision (`decision`) remains unchanged (`REVIEW`).
+- Consumes PO balance against the purchase order. If approving the invoice would cause the cumulative approved total on that PO to exceed the allowed balance (factoring in the 5% variance threshold), returns `409 Conflict` with `"insufficient PO balance"`.
+- Appends a `"human_review"` event to `stage_events`.
+
+#### Reject Action Behavior
+- Transitions `final_status` from `"PENDING_REVIEW"` to `"REJECTED"`.
+- Machine decision (`decision`) remains unchanged (`REVIEW`).
+- Does not consume PO balance.
+- Appends a `"human_review"` event to `stage_events`.
+
+#### Response (200 OK)
+```json
+{
+  "status": "ok",
+  "invoice_id": "c98d076e-5099-43e6-87be-50ea53b83773",
+  "decision": "REVIEW",
+  "final_status": "APPROVED",
+  "reviewed_by": "ops-manager",
+  "reviewed_at": "2026-11-28T18:32:00.123456Z",
+  "review_action": "approve",
+  "review_note": "Price variance accepted per manager approval."
+}
+```
+
+#### Error Responses
+- **404 Not Found**: Invoice ID does not exist.
+- **409 Conflict**:
+  - Invoice is not in `PENDING_REVIEW` status (e.g. already approved/rejected, or in `ON_HOLD`).
+  ```json
+  {
+    "detail": {
+      "error": "Invoice cannot be reviewed in status 'APPROVED'. Allowed only when final_status is 'PENDING_REVIEW'.",
+      "current_status": "APPROVED"
+    }
+  }
+  ```
+  - Insufficient PO balance:
+  ```json
+  {
+    "detail": {
+      "error": "insufficient PO balance: remaining balance is $250.00, but invoice requires $300.00.",
+      "current_status": "PENDING_REVIEW",
+      "po_number": "PO-2026-1002",
+      "remaining_balance": 250.0
+    }
+  }
+  ```
+- **422 Unprocessable Entity**: Invalid action (must be `"approve"` or `"reject"`), or empty/missing note when rejecting.
+
+---
+
+### 3.11 Admin Reset
 ```http
 POST /api/admin/reset
 ```

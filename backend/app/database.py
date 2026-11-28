@@ -43,9 +43,24 @@ class Base(DeclarativeBase):
 
 
 def init_db() -> None:
-    """Create all tables (idempotent)."""
+    """Create all tables (idempotent) and apply minor ALTER migrations."""
     from app import models  # noqa: F401 – registers mapped classes
     Base.metadata.create_all(bind=engine)
+
+    # Idempotent migration guard for Phase 6 review columns
+    with engine.connect() as conn:
+        for col, col_type in [
+            ("reviewed_by", "VARCHAR(128)"),
+            ("reviewed_at", "DATETIME" if engine.dialect.name == "sqlite" else "TIMESTAMP WITH TIME ZONE"),
+            ("review_action", "VARCHAR(16)"),
+            ("review_note", "TEXT"),
+        ]:
+            try:
+                conn.execute(text(f"ALTER TABLE invoices ADD COLUMN {col} {col_type}"))
+                conn.commit()
+            except Exception:
+                # Column already exists or table freshly created
+                pass
 
 
 def drop_all() -> None:

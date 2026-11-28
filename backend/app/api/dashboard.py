@@ -37,6 +37,8 @@ def get_dashboard_summary(db: Session = Depends(get_db)) -> dict[str, Any]:
     by_final_status = {"APPROVED": 0, "PENDING_REVIEW": 0, "ON_HOLD": 0, "REJECTED": 0}
     total_amount_by_decision = {"APPROVE": 0.0, "REVIEW": 0.0, "HOLD": 0.0, "REJECT": 0.0}
 
+    pending_review_count = 0
+    human_overrides = 0
     processing_durations_ms: list[float] = []
     reason_counts: Counter[str] = Counter()
 
@@ -50,6 +52,13 @@ def get_dashboard_summary(db: Session = Depends(get_db)) -> dict[str, Any]:
         fs = inv["final_status"]
         if fs in by_final_status:
             by_final_status[fs] += 1
+
+        if fs == "PENDING_REVIEW":
+            pending_review_count += 1
+
+        # Check if human reviewed and altered outcome
+        if dec == "REVIEW" and fs in ("APPROVED", "REJECTED"):
+            human_overrides += 1
 
         if inv["finished_at"] and inv["created_at"]:
             dur_ms = (inv["finished_at"] - inv["created_at"]).total_seconds() * 1000.0
@@ -95,6 +104,8 @@ def get_dashboard_summary(db: Session = Depends(get_db)) -> dict[str, Any]:
         "total_invoices": total_invoices,
         "by_decision": by_decision,
         "by_final_status": by_final_status,
+        "pending_review_count": pending_review_count,
+        "human_overrides": human_overrides,
         "auto_approve_rate": auto_approve_rate,
         "avg_processing_ms": avg_processing_ms,
         "total_amount_by_decision": {k: round(v, 2) for k, v in total_amount_by_decision.items()},

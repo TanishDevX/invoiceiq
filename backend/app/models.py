@@ -118,6 +118,12 @@ class Invoice(Base):
     email_draft: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     error: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
 
+    # Human review fields (Phase 6)
+    reviewed_by: Mapped[Optional[str]] = mapped_column(String(128), nullable=True)
+    reviewed_at: Mapped[Optional[datetime]] = mapped_column(nullable=True)
+    review_action: Mapped[Optional[str]] = mapped_column(String(16), nullable=True)
+    review_note: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+
     created_at: Mapped[datetime] = mapped_column(nullable=False, default=_now)
     finished_at: Mapped[Optional[datetime]] = mapped_column(nullable=True)
 

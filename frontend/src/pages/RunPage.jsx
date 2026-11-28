@@ -235,6 +235,11 @@ export default function RunPage() {
                   <div className="space-y-3">
                     <div className="flex items-center gap-3">
                       <DecisionBadge decision={decision} size="lg" />
+                      {invoice?.reviewed_by && (
+                        <Badge color={invoice.review_action === 'approve' ? 'green' : 'red'}>
+                          Human: {invoice.review_action === 'approve' ? 'Approved' : 'Rejected'} by {invoice.reviewed_by}
+                        </Badge>
+                      )}
                       {invoice?.explanation_source && (
                         <Badge color={invoice.explanation_source === 'llm' ? 'blue' : 'gray'}>
                           {invoice.explanation_source === 'llm' ? '✦ AI-written' : 'Template'}

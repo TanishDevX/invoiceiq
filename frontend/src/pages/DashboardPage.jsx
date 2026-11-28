@@ -171,11 +171,13 @@ export default function DashboardPage() {
       ) : (
         <>
           {/* KPI Cards */}
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
             <KpiCard icon={FileText} label="Total Invoices" value={total} color="blue" />
             <KpiCard icon={TrendingUp} label="Auto-Approve Rate" value={`${approveRate}%`} sub={`${approveCount} approved`} color="green" />
             <KpiCard icon={Clock} label="Avg Processing Time" value={avgMs != null ? formatDuration(avgMs) : '—'} color="gray" />
             <KpiCard icon={DollarSign} label="Amount Processed" value={formatMoney(totalAmount)} sub="recent 10 runs" color="amber" />
+            <KpiCard icon={FileText} label="Pending Review" value={data?.pending_review_count ?? 0} sub="in review queue" color="amber" />
+            <KpiCard icon={TrendingUp} label="Human Overrides" value={data?.human_overrides ?? 0} sub="approved or rejected" color="blue" />
           </div>
 
           {/* Charts */}

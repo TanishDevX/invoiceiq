@@ -5,7 +5,7 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Any, Optional
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class VendorSchema(BaseModel):
@@ -58,8 +58,26 @@ class InvoiceSchema(BaseModel):
     explanation: Optional[str] = None
     email_draft: Optional[str] = None
     error: Optional[str] = None
+    reviewed_by: Optional[str] = None
+    reviewed_at: Optional[datetime] = None
+    review_action: Optional[str] = None
+    review_note: Optional[str] = None
     created_at: datetime
     finished_at: Optional[datetime] = None
+
+
+class ReviewRequest(BaseModel):
+    action: str  # "approve" | "reject"
+    note: Optional[str] = None
+    reviewer: str = "demo-user"
+
+    @field_validator("action")
+    @classmethod
+    def validate_action(cls, v: str) -> str:
+        act = v.strip().lower()
+        if act not in ("approve", "reject"):
+            raise ValueError("action must be 'approve' or 'reject'")
+        return act
 
 
 class HealthResponse(BaseModel):

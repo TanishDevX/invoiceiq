@@ -59,6 +59,14 @@ export function getDashboard() {
   return request('/api/dashboard/summary')
 }
 
+export function reviewInvoice(id, action, note = '', reviewer = 'demo-user') {
+  return request(`/api/invoices/${id}/review`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action, note: note || null, reviewer }),
+  })
+}
+
 export function adminReset() {
   return request('/api/admin/reset', { method: 'POST' })
 }

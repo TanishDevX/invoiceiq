@@ -1,8 +1,9 @@
-import React from 'react'
+import React, { useEffect, useState } from 'react'
 import { NavLink, Outlet } from 'react-router-dom'
-import { FileText, List, LayoutDashboard } from 'lucide-react'
+import { FileText, List, LayoutDashboard, CheckSquare } from 'lucide-react'
+import { getDashboard } from '../api'
 
-function NavItem({ to, icon: Icon, label }) {
+function NavItem({ to, icon: Icon, label, badge }) {
   return (
     <NavLink
       to={to}
@@ -17,11 +18,29 @@ function NavItem({ to, icon: Icon, label }) {
     >
       <Icon size={16} aria-hidden="true" />
       {label}
+      {badge > 0 && (
+        <span className="ml-1 px-1.5 py-0.5 text-xs font-bold rounded-full bg-amber-500 text-white">
+          {badge}
+        </span>
+      )}
     </NavLink>
   )
 }
 
 export default function Layout() {
+  const [pendingCount, setPendingCount] = useState(0)
+
+  useEffect(() => {
+    function check() {
+      getDashboard()
+        .then(d => setPendingCount(d.pending_review_count || 0))
+        .catch(() => {})
+    }
+    check()
+    const id = setInterval(check, 4000)
+    return () => clearInterval(id)
+  }, [])
+
   return (
     <div className="min-h-screen bg-gray-50 flex flex-col">
       <header className="bg-white border-b border-gray-200 sticky top-0 z-40">
@@ -33,6 +52,7 @@ export default function Layout() {
           <nav className="flex items-center gap-1" aria-label="Main navigation">
             <NavItem to="/" icon={FileText} label="Process" />
             <NavItem to="/runs" icon={List} label="Runs" />
+            <NavItem to="/review" icon={CheckSquare} label="Review" badge={pendingCount} />
             <NavItem to="/dashboard" icon={LayoutDashboard} label="Dashboard" />
           </nav>
         </div>
