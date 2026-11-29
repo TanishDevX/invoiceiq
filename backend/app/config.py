@@ -40,9 +40,6 @@ class Settings(BaseSettings):
 
     # Operational & UI metrics
     MANUAL_MINUTES_PER_INVOICE: int = 8
-    POLLING_INTERVAL_MS: int = 2000
-    LLM_TIMEOUT_SECONDS: float = 30.0
-    LLM_MAX_RETRIES: int = 2
 
 
 settings = Settings()
