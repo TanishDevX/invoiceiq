@@ -1,23 +1,13 @@
-"""Constants and thresholds for Phase 3 decision pipeline."""
+"""Constants and thresholds for Phase 3 decision pipeline (backed by app.config.settings)."""
 from __future__ import annotations
 
-# Field validation confidence threshold
-CONFIDENCE_THRESHOLD = 0.7
+from app.config import settings
 
-# Amount math tolerance ($0.02)
-AMOUNT_MATH_TOLERANCE_CENTS = 2
-
-# PO Variance thresholds
-VARIANCE_PASS_THRESHOLD = 0.01      # <= 1% pass
-VARIANCE_WARN_THRESHOLD = 0.05      # > 1% and <= 5% warning (REVIEW)
-# > 5% reject (REJECT)
-
-# Fuzzy matching thresholds
-VENDOR_FUZZY_THRESHOLD = 90.0
-
-# Duplicate check date window (+/- 3 days)
-DUPLICATE_DATE_WINDOW_DAYS = 3
-
-# PO Inference scoring
-PO_INFERENCE_MIN_SCORE = 0.6
-PO_INFERENCE_MARGIN = 0.1
+CONFIDENCE_THRESHOLD = settings.CONFIDENCE_THRESHOLD
+AMOUNT_MATH_TOLERANCE_CENTS = settings.AMOUNT_MATH_TOLERANCE_CENTS
+VARIANCE_PASS_THRESHOLD = settings.VARIANCE_PASS_THRESHOLD
+VARIANCE_WARN_THRESHOLD = settings.VARIANCE_WARN_THRESHOLD
+VENDOR_FUZZY_THRESHOLD = settings.VENDOR_FUZZY_THRESHOLD
+DUPLICATE_DATE_WINDOW_DAYS = settings.DUPLICATE_DATE_WINDOW_DAYS
+PO_INFERENCE_MIN_SCORE = settings.PO_INFERENCE_MIN_SCORE
+PO_INFERENCE_MARGIN = settings.PO_INFERENCE_MARGIN

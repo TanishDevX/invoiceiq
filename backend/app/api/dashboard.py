@@ -9,12 +9,13 @@ from fastapi import APIRouter, Depends
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.config import settings
 from app.database import get_db
 from app.models import Invoice, Vendor
 
 router = APIRouter(prefix="/dashboard")
 
-MANUAL_MINUTES_PER_INVOICE = int(os.getenv("MANUAL_MINUTES_PER_INVOICE", "8"))
+MANUAL_MINUTES_PER_INVOICE = settings.MANUAL_MINUTES_PER_INVOICE
 
 _EXCEPTION_CODE_MAP = {
     "DUPLICATE": "duplicate",
