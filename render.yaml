@@ -1,0 +1,25 @@
+services:
+  - type: web
+    name: invoiceiq
+    runtime: python
+    plan: free
+    # TODO: must equal the Neon project's region (e.g., oregon, frankfurt, singapore)
+    region: oregon
+    healthCheckPath: /api/health
+    buildCommand: pip install -r backend/requirements.txt && cd frontend && npm ci && npm run build
+    startCommand: uvicorn app.main:app --app-dir backend --host 0.0.0.0 --port $PORT
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.11.9"
+      - key: NODE_VERSION
+        value: "20.18.0"
+      - key: STAGE_MIN_DELAY_MS
+        value: "300"
+      - key: DATABASE_URL
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false
+      - key: LLM_MODEL
+        value: "openai/gpt-oss-120b"
+      - key: LLM_FALLBACK_MODEL
+        value: "openai/gpt-oss-20b"
