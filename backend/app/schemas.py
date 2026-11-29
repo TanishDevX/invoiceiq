@@ -103,6 +103,8 @@ class HealthResponse(BaseModel):
     db: str
     dialect: str
     llm_configured: bool
+    ocr_provider: str = "none"
+    ocr_available: bool = False
     message: Optional[str] = None
 
 

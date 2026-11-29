@@ -8,6 +8,7 @@ Each item below is marked **[REQUIREMENT]** (explicitly specified) or **[ASSUMPT
 - **A4 [ASSUMPTION] Template fallback when `GROQ_API_KEY` is unset**: If `GROQ_API_KEY` is missing or rate-limited, `explain` falls back to deterministic templates so startup and demos never crash.
 - **A5 [REQUIREMENT] `POST /api/admin/reset` preserves `ExtractionCache`**: Resetting demo state clears invoices, stage events, review actions, and PO consumption, while retaining `ExtractionCache` (keyed by `file_hash`) for fast, repeatable demos.
 - **A6 [ASSUMPTION] 5% PO variance tolerance**: Invoices within 5% of remaining PO balance route to `REVIEW` (`PENDING_REVIEW`) for human sign-off; >5% over remaining balance routes to `REJECT`.
+- **A7 [ASSUMPTION] Third-party OCR (`OCR.space`)**: When `OCR_PROVIDER=ocrspace` is used on free hosting, scanned PDF pages are sent to `api.ocr.space`; acceptable for synthetic demo data only.
 
 ## What I'd Do Next
 

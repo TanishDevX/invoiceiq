@@ -33,6 +33,11 @@ def test_01_text_layer():
 # PDF 06: scanned (image-only) — must fall back to OCR
 # ---------------------------------------------------------------------------
 
+import pytest
+from app.ocr import is_ocr_available
+
+
+@pytest.mark.skipif(not is_ocr_available(), reason="OCR unavailable")
 def test_06_ocr():
     result = extract_document(SAMPLES / "06_inv_orion_scanned.pdf", "06_inv_orion_scanned.pdf")
     assert result.method == "ocr", f"Expected ocr, got {result.method}"

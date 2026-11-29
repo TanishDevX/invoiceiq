@@ -25,6 +25,8 @@ class Settings(BaseSettings):
     LLM_FALLBACK_MODEL: str = "openai/gpt-oss-20b"
     STAGE_MIN_DELAY_MS: int = 0
     STAGE_DELAY_MS: int = 0
+    OCR_PROVIDER: str = "auto"
+    OCR_SPACE_API_KEY: str = ""
 
 
 settings = Settings()

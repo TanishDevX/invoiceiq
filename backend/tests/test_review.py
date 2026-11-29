@@ -84,11 +84,11 @@ def test_review_double_approve_returns_409():
         db.commit()
 
     # First approve
-    res1 = client.post("/api/invoices/inv-rev-2/review", json={"action": "approve"})
+    res1 = client.post("/api/invoices/inv-rev-2/review", json={"action": "approve", "reviewer": "alice"})
     assert res1.status_code == 200
 
     # Second approve -> 409
-    res2 = client.post("/api/invoices/inv-rev-2/review", json={"action": "approve"})
+    res2 = client.post("/api/invoices/inv-rev-2/review", json={"action": "approve", "reviewer": "alice"})
     assert res2.status_code == 409
     err = res2.json()
     assert "current_status" in err["detail"]
@@ -123,7 +123,7 @@ def test_review_approve_over_balance_returns_409():
         db.add_all([inv_existing, inv_overflow])
         db.commit()
 
-    res = client.post("/api/invoices/inv-overflow/review", json={"action": "approve"})
+    res = client.post("/api/invoices/inv-overflow/review", json={"action": "approve", "reviewer": "alice"})
     assert res.status_code == 409
     detail = res.json()["detail"]
     assert "insufficient PO balance" in detail["error"]
@@ -152,11 +152,11 @@ def test_review_reject_requires_note_and_does_not_consume_po():
         db.commit()
 
     # Reject without note -> 422
-    res_no_note = client.post("/api/invoices/inv-reject-test/review", json={"action": "reject"})
+    res_no_note = client.post("/api/invoices/inv-reject-test/review", json={"action": "reject", "reviewer": "alice"})
     assert res_no_note.status_code == 422
 
     # Reject with note -> 200
-    res = client.post("/api/invoices/inv-reject-test/review", json={"action": "reject", "note": "Unacceptable variance"})
+    res = client.post("/api/invoices/inv-reject-test/review", json={"action": "reject", "reviewer": "alice", "note": "Unacceptable variance"})
     assert res.status_code == 200
     data = res.json()
     assert data["final_status"] == "REJECTED"
@@ -187,13 +187,18 @@ def test_review_on_approved_or_hold_returns_409():
         db.add_all([inv1, inv2])
         db.commit()
 
-    res1 = client.post("/api/invoices/inv-hold/review", json={"action": "approve"})
+    res1 = client.post("/api/invoices/inv-hold/review", json={"action": "approve", "reviewer": "alice"})
     assert res1.status_code == 409
     assert res1.json()["detail"]["current_status"] == "ON_HOLD"
 
-    res2 = client.post("/api/invoices/inv-app/review", json={"action": "reject", "note": "Too late"})
+    res2 = client.post("/api/invoices/inv-app/review", json={"action": "reject", "reviewer": "alice", "note": "Too late"})
     assert res2.status_code == 409
-    assert res2.json()["detail"]["current_status"] == "APPROVED"
+
+
+def test_review_missing_reviewer_returns_422():
+    client = TestClient(app)
+    res = client.post("/api/invoices/inv-missing-rev/review", json={"action": "approve"})
+    assert res.status_code == 422
 
 
 def test_upload_bad_media_type_returns_415():

@@ -43,6 +43,9 @@ def health() -> JSONResponse:
     db_ok = db.check_db()
     dialect = db.engine.dialect.name
     llm_configured = bool(settings.GROQ_API_KEY)
+    from app.ocr import resolve_ocr_provider
+    ocr_provider = resolve_ocr_provider()
+    ocr_available = ocr_provider != "none"
 
     if db_ok:
         return JSONResponse(
@@ -52,6 +55,8 @@ def health() -> JSONResponse:
                 "db": "ok",
                 "dialect": dialect,
                 "llm_configured": llm_configured,
+                "ocr_provider": ocr_provider,
+                "ocr_available": ocr_available,
             },
         )
     else:

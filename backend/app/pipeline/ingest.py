@@ -163,20 +163,13 @@ def _boxes_to_text(ocr_result) -> tuple[str, float]:
 
 def _run_ocr_on_image(img_bytes: bytes) -> tuple[str, float]:
     """Run OCR on raw PNG/JPEG bytes; return (text, mean_confidence)."""
-    import numpy as np
-    from PIL import Image
-    import io
+    from app.ocr import OCRUnavailableError as ProviderOCRUnavailableError
+    from app.ocr import run_ocr_on_image
 
-    engine = _get_ocr_engine()
-
-    # Convert to numpy array for RapidOCR
-    img = Image.open(io.BytesIO(img_bytes)).convert("L")  # grayscale
-    arr = np.array(img)
-
-    result, elapse = engine(arr)
-    if not result:
-        return "", 0.0
-    return _boxes_to_text(result)
+    try:
+        return run_ocr_on_image(img_bytes)
+    except ProviderOCRUnavailableError as exc:
+        raise OCRUnavailableError(str(exc)) from exc
 
 
 def _ocr_pdf_page(page: pymupdf.Page) -> tuple[str, float]:

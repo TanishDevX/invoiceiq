@@ -72,6 +72,8 @@ Set `DATABASE_URL=postgresql://user:password@ep-xxx.aws.neon.tech/neondb?sslmode
 | :--- | :--- | :--- |
 | `DATABASE_URL` | SQLite or Neon PostgreSQL URL | `sqlite:///./invoiceiq.db` |
 | `GROQ_API_KEY` | Groq API key (optional; uses template fallback if unset) | `""` |
+| `OCR_PROVIDER` | OCR provider (`auto`, `local`, `ocrspace`, `none`) | `auto` |
+| `OCR_SPACE_API_KEY` | OCR.space API key (for `ocrspace` or `auto` fallback) | `""` |
 | `STAGE_MIN_DELAY_MS` | Per-stage demo delay in ms (`300` for demos, `0` for tests) | `0` |
 | `LLM_MODEL` | Primary Groq model | `openai/gpt-oss-120b` |
 | `LLM_FALLBACK_MODEL` | Fallback Groq model | `openai/gpt-oss-20b` |
@@ -94,8 +96,16 @@ Render free tier sleeps after ~15 minutes of idle time:
 - **Full E2E**: `python scripts/e2e.py http://127.0.0.1:8000`
 - **Pytest**: `pytest backend/tests --timeout=60 --timeout-method=thread` (71 passed, 5 failed, 3 skipped in 9.21s).
 
+## OCR Providers
+
+| Provider | When used | Notes |
+| :--- | :--- | :--- |
+| `local` | `rapidocr-onnxruntime` installed | Install locally via `pip install -r backend/requirements-ocr.txt` (excluded from `requirements.txt` to stay under Render Free 512 MB RAM). |
+| `ocrspace` | `OCR_SPACE_API_KEY` set | Free tier: 1 MB/file (auto-compressed JPEG), 3 PDF pages, 500 req/day per IP. |
+| `none` | Neither available | Scanned PDFs route to `HOLD` (`ON_HOLD`) with an explicit reason. |
+| `auto` (default) | Resolves `local` → `ocrspace` → `none` | Reported on `GET /api/health` as `ocr_provider` and `ocr_available`. |
+
 ## Known Limitations
 
-- **Windows Sandbox `pytest` hang**: Running `pytest` inside a restricted Windows sandbox hangs in `TestClient` (`anyio.from_thread.start_blocking_portal` -> `asyncio.windows_events._make_self_pipe` -> `socket.socketpair()` -> `lsock.accept()`). Running `pytest` outside the sandbox completes in ~9.2s.
-- **Optional OCR (`rapidocr-onnxruntime`)**: Excluded from `backend/requirements.txt` to stay within Render Free's 512 MB RAM limit. Without it, `06_inv_orion_scanned.pdf` gracefully falls back to `HOLD` (`ON_HOLD`) instead of `REVIEW`, and `test_ingest.py::test_06_ocr` fails when OCR is not installed.
-- **Review schema tests**: 4 tests in `backend/tests/test_review.py` return `422` because they omit the required `reviewer` field.
+- **Windows Sandbox `pytest` hang**: Running `pytest` inside a restricted Windows sandbox hangs in `TestClient` (`anyio.from_thread.start_blocking_portal` → `asyncio.windows_events._make_self_pipe` → `socket.socketpair()` → `lsock.accept()`). Running `pytest` outside the sandbox completes cleanly.
+- **OCR on Render Free**: `rapidocr-onnxruntime` is excluded from `backend/requirements.txt` to stay within Render Free's 512 MB RAM limit; Render uses `OCR_PROVIDER=ocrspace` (or `HOLD`s scanned PDFs if `OCR_SPACE_API_KEY` is unset).
