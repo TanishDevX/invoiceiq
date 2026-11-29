@@ -194,7 +194,7 @@ export default function DashboardPage() {
   const recentInvoices = data?.recent_invoices || []
   const recentReviews = data?.recent_reviews || []
 
-  const pieData = Object.entries(byDecision)
+  const pieData = Object.entries(byOutcome)
     .map(([name, value]) => ({
       name,
       value: Number(value) || 0,
