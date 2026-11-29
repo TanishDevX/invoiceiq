@@ -1,0 +1,81 @@
+{
+  "total_invoices": 4,
+  "by_decision": {
+    "APPROVE": 2,
+    "REVIEW": 1,
+    "HOLD": 1,
+    "REJECT": 0
+  },
+  "by_final_status": {
+    "APPROVED": 2,
+    "PENDING_REVIEW": 1,
+    "ON_HOLD": 1,
+    "REJECTED": 0
+  },
+  "pending_review_count": 1,
+  "human_overrides": 0,
+  "auto_approve_rate": 0.5,
+  "avg_processing_ms": 94315.8,
+  "total_amount_by_decision": {
+    "APPROVE": 27312.0,
+    "REVIEW": 8962.5,
+    "HOLD": 2000.0,
+    "REJECT": 0.0
+  },
+  "top_reasons": [
+    {
+      "code": "MISSING_CRITICAL",
+      "count": 1
+    },
+    {
+      "code": "VARIANCE_WARN",
+      "count": 1
+    }
+  ],
+  "recent_invoices": [
+    {
+      "id": "f3dbe51f-c41a-4160-ab3b-725f88683155",
+      "filename": "08_inv_apex_missing_fields.pdf",
+      "status": "completed",
+      "decision": "HOLD",
+      "final_status": "ON_HOLD",
+      "total": 2000.0,
+      "currency": "USD",
+      "created_at": "2026-11-29T07:49:22.673750",
+      "finished_at": "2026-11-29T07:50:17.883485"
+    },
+    {
+      "id": "d213b268-5010-4434-b446-08b80eedc5eb",
+      "filename": "05_inv_meridian_split_3.pdf",
+      "status": "completed",
+      "decision": "APPROVE",
+      "final_status": "APPROVED",
+      "total": 15000.0,
+      "currency": "USD",
+      "created_at": "2026-11-29T07:45:30.786951",
+      "finished_at": "2026-11-29T07:50:16.531745"
+    },
+    {
+      "id": "1e2584d2-0ebc-48aa-b121-22a9bd45a171",
+      "filename": "02_inv_brightline_variance.pdf",
+      "status": "completed",
+      "decision": "REVIEW",
+      "final_status": "PENDING_REVIEW",
+      "total": 8962.5,
+      "currency": "USD",
+      "created_at": "2026-11-29T07:28:09.072541",
+      "finished_at": "2026-11-29T07:28:41.109091"
+    },
+    {
+      "id": "3bfb20ef-9bd7-4aec-ac9f-717d9a630529",
+      "filename": "01_inv_northwind_clean.pdf",
+      "status": "completed",
+      "decision": "APPROVE",
+      "final_status": "APPROVED",
+      "total": 12312.0,
+      "currency": "USD",
+      "created_at": "2026-11-29T07:12:39.673408",
+      "finished_at": "2026-11-29T07:12:43.945383"
+    }
+  ]
+}

@@ -1,0 +1,177 @@
+{
+  "id": "d213b268-5010-4434-b446-08b80eedc5eb",
+  "filename": "05_inv_meridian_split_3.pdf",
+  "file_hash": "cf8d9d6edfe59fbec23045bfaf9cbd13f5758e4101e1f98f3d9b95a47115e7eb",
+  "status": "completed",
+  "decision": "APPROVE",
+  "final_status": "APPROVED",
+  "vendor_id": "V004",
+  "po_number": "PO-2026-1004",
+  "po": {
+    "number": "PO-2026-1004",
+    "total": 50000.0,
+    "approved_to_date": 0.0,
+    "inferred": false
+  },
+  "duplicate_of": null,
+  "invoice_number": "MFM-2026-142",
+  "invoice_number_norm": "MFM2026142",
+  "invoice_date": "2026-11-24",
+  "currency": "USD",
+  "total": 15000.0,
+  "extracted": {
+    "vendor_name": "Meridian Facilities Management",
+    "bill_to_name": "Globex Manufacturing Corp.",
+    "invoice_number": "MFM-2026-142",
+    "invoice_date": "2026-11-24",
+    "due_date": null,
+    "po_reference": "PO-2026-1004",
+    "currency": null,
+    "subtotal": 15000.0,
+    "tax_amount": 0.0,
+    "total": 15000.0,
+    "tax_inclusive": null,
+    "line_items": [
+      {
+        "description": "Q4 maintenance instalment 3 of 3",
+        "quantity": 1.0,
+        "unit_price": 15000.0,
+        "amount": 15000.0
+      }
+    ],
+    "confidence": {
+      "vendor_name": 1.0,
+      "invoice_number": 1.0,
+      "invoice_date": 1.0,
+      "total": 1.0
+    },
+    "evidence": [
+      {
+        "field": "vendor_name",
+        "snippet": "Meridian Facilities Management"
+      },
+      {
+        "field": "bill_to_name",
+        "snippet": "Bill To:             Globex Manufacturing Corp."
+      },
+      {
+        "field": "invoice_number",
+        "snippet": "Document No.:      MFM-2026-142"
+      },
+      {
+        "field": "invoice_date",
+        "snippet": "Date:            24-Nov-2026"
+      },
+      {
+        "field": "po_reference",
+        "snippet": "Purchase Order:     PO-2026-1004"
+      },
+      {
+        "field": "subtotal",
+        "snippet": "Subtotal:          $15,000.00"
+      },
+      {
+        "field": "tax_amount",
+        "snippet": "Tax:               $0.00"
+      },
+      {
+        "field": "total",
+        "snippet": "TOTAL DUE:        $15,000.00"
+      },
+      {
+        "field": "line_items",
+        "snippet": "Q4 maintenance instalment 3 of 3                     1          $15,000.00          $15,000.00"
+      }
+    ],
+    "notes": null
+  },
+  "checks": [
+    {
+      "name": "validate_fields",
+      "status": "pass",
+      "outcome": null,
+      "code": null,
+      "message": "All critical fields present with sufficient confidence.",
+      "details": {}
+    },
+    {
+      "name": "check_vendor",
+      "status": "pass",
+      "outcome": null,
+      "code": null,
+      "message": "Vendor matched: Meridian Facilities Management (V004).",
+      "details": {
+        "vendor_id": "V004",
+        "vendor_name": "Meridian Facilities Management",
+        "match_type": "exact_normalized",
+        "match_score": 100.0
+      }
+    },
+    {
+      "name": "check_duplicate",
+      "status": "pass",
+      "outcome": null,
+      "code": null,
+      "message": "No duplicate invoice found.",
+      "details": {}
+    },
+    {
+      "name": "match_po",
+      "status": "pass",
+      "outcome": null,
+      "code": null,
+      "message": "Matched purchase order 'PO-2026-1004'.",
+      "details": {
+        "po_number": "PO-2026-1004",
+        "status": "open"
+      }
+    },
+    {
+      "name": "amount_math",
+      "status": "pass",
+      "outcome": null,
+      "code": null,
+      "message": "Line items sum and tax reconcile with total.",
+      "details": {
+        "total_cents": 1500000,
+        "calculated_cents": 1500000
+      }
+    },
+    {
+      "name": "currency",
+      "status": "pass",
+      "outcome": null,
+      "code": null,
+      "message": "Currency accepted.",
+      "details": {}
+    },
+    {
+      "name": "po_variance",
+      "status": "pass",
+      "outcome": null,
+      "code": null,
+      "message": "PO cumulative total within tolerance (-70.0% variance).",
+      "details": {
+        "po_number": "PO-2026-1004",
+        "approved_to_date": 0.0,
+        "this_invoice": 15000.0,
+        "cumulative_total": 15000.0,
+        "po_total": 50000.0,
+        "variance_pct": -70.0
+      }
+    }
+  ],
+  "reasons": [],
+  "explanation": "The invoice\u202fMFM\u20112026\u2011142 from Meridian Facilities Management for\u202f$15,000.00 is approved. The invoice lists PO\u202fReference\u202fPO\u20112026\u20111004, but the system did not find a matching PO ID (Matched PO ID: false). No additional reasons or checks were required for this decision.",
+  "explanation_source": "llm",
+  "email_draft": null,
+  "error": null,
+  "reviewed_by": null,
+  "reviewed_at": null,
+  "review_action": null,
+  "review_note": null,
+  "events_count": 20,
+  "created_at": "2026-11-29T07:45:30.786951",
+  "finished_at": "2026-11-29T07:50:16.531745",
+  "processing_ms": 285745
+}

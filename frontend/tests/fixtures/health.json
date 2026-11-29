@@ -1,0 +1,6 @@
+{
+  "status": "ok",
+  "db": "ok",
+  "dialect": "sqlite",
+  "llm_configured": true
+}

@@ -1,0 +1,243 @@
+{
+  "invoice_id": "3bfb20ef-9bd7-4aec-ac9f-717d9a630529",
+  "status": "completed",
+  "decision": "APPROVE",
+  "events": [
+    {
+      "id": "7ea2a7ff-8621-4c59-b2be-1f8b169559eb",
+      "seq": 1,
+      "stage": "read_document",
+      "status": "running",
+      "message": "Ingesting document text...",
+      "detail": {},
+      "started_at": "2026-11-29T07:12:39.851973",
+      "ended_at": null
+    },
+    {
+      "id": "86cb0efd-84e6-41e0-89aa-008baa14453c",
+      "seq": 2,
+      "stage": "read_document",
+      "status": "passed",
+      "message": "Document read successfully via text_layer (846 chars, 1 page(s)).",
+      "detail": {
+        "method": "text_layer",
+        "pages": 1,
+        "chars": 846,
+        "ocr_confidence": null,
+        "file_hash": "285d2a83dc03ec77d2999e37f4474a9ca8e2bd7394ed477770448b380b130e9c"
+      },
+      "started_at": "2026-11-29T07:12:39.902338",
+      "ended_at": "2026-11-29T07:12:39.902338"
+    },
+    {
+      "id": "9884ba5e-a41f-4e99-ae44-2f45fa6c7755",
+      "seq": 3,
+      "stage": "extract_fields",
+      "status": "running",
+      "message": "Extracting fields via LLM/Cache...",
+      "detail": {},
+      "started_at": "2026-11-29T07:12:39.923838",
+      "ended_at": null
+    },
+    {
+      "id": "34aee55a-9cc8-485f-b3ee-b59a49c61bed",
+      "seq": 4,
+      "stage": "extract_fields",
+      "status": "passed",
+      "message": "Fields extracted (openai/gpt-oss-120b, from_cache=True, 0ms).",
+      "detail": {
+        "model": "openai/gpt-oss-120b",
+        "strategy": "cache",
+        "cache_hit": true,
+        "latency_ms": 0,
+        "vendor_name": "Northwind Office Supplies Inc.",
+        "invoice_number": "INV-2026-0412",
+        "total": 12312.0
+      },
+      "started_at": "2026-11-29T07:12:39.961393",
+      "ended_at": "2026-11-29T07:12:39.961393"
+    },
+    {
+      "id": "3b3a07b9-e4a2-472f-b4b8-8a35bee79bd9",
+      "seq": 5,
+      "stage": "validate_fields",
+      "status": "running",
+      "message": "Validating critical fields and confidence...",
+      "detail": {},
+      "started_at": "2026-11-29T07:12:39.982473",
+      "ended_at": null
+    },
+    {
+      "id": "709cc5f8-31c2-439d-9e85-dd592ee18f0b",
+      "seq": 6,
+      "stage": "validate_fields",
+      "status": "passed",
+      "message": "All critical fields present with sufficient confidence.",
+      "detail": {},
+      "started_at": "2026-11-29T07:12:40.019194",
+      "ended_at": "2026-11-29T07:12:40.019194"
+    },
+    {
+      "id": "3a95e3ff-217f-449b-b043-0d3d7bc08819",
+      "seq": 7,
+      "stage": "check_vendor",
+      "status": "running",
+      "message": "Checking vendor in master list...",
+      "detail": {},
+      "started_at": "2026-11-29T07:12:40.039201",
+      "ended_at": null
+    },
+    {
+      "id": "7e93e694-7eb1-4ca9-8fc7-08238c82080c",
+      "seq": 8,
+      "stage": "check_vendor",
+      "status": "passed",
+      "message": "Vendor matched: Northwind Office Supplies Inc. (V001).",
+      "detail": {
+        "vendor_id": "V001",
+        "vendor_name": "Northwind Office Supplies Inc.",
+        "match_type": "exact_normalized",
+        "match_score": 100.0
+      },
+      "started_at": "2026-11-29T07:12:40.061020",
+      "ended_at": "2026-11-29T07:12:40.061020"
+    },
+    {
+      "id": "cb0690a5-ed7e-444a-b678-52e3ba76679f",
+      "seq": 9,
+      "stage": "check_duplicate",
+      "status": "running",
+      "message": "Checking for duplicate invoices...",
+      "detail": {},
+      "started_at": "2026-11-29T07:12:40.081310",
+      "ended_at": null
+    },
+    {
+      "id": "15d97092-8a34-463f-976a-c3e14afc9381",
+      "seq": 10,
+      "stage": "check_duplicate",
+      "status": "passed",
+      "message": "No duplicate invoice found.",
+      "detail": {},
+      "started_at": "2026-11-29T07:12:40.112986",
+      "ended_at": "2026-11-29T07:12:40.112986"
+    },
+    {
+      "id": "04a1c53c-34ff-4249-9794-b5f228d204fc",
+      "seq": 11,
+      "stage": "match_po",
+      "status": "running",
+      "message": "Matching or inferring purchase order...",
+      "detail": {},
+      "started_at": "2026-11-29T07:12:40.129514",
+      "ended_at": null
+    },
+    {
+      "id": "4a2ef05c-9c95-44e9-be96-6f3c1eb4e7cf",
+      "seq": 12,
+      "stage": "match_po",
+      "status": "passed",
+      "message": "Matched purchase order 'PO-2026-1001'.",
+      "detail": {
+        "po_number": "PO-2026-1001",
+        "status": "open"
+      },
+      "started_at": "2026-11-29T07:12:40.156006",
+      "ended_at": "2026-11-29T07:12:40.156006"
+    },
+    {
+      "id": "6eba6d12-56e8-4132-a0a5-8193d9913386",
+      "seq": 13,
+      "stage": "check_amounts",
+      "status": "running",
+      "message": "Checking line math, currency, and PO variance...",
+      "detail": {},
+      "started_at": "2026-11-29T07:12:40.177512",
+      "ended_at": null
+    },
+    {
+      "id": "8b0028fa-5ddc-4144-8ea0-b1c605f09e04",
+      "seq": 14,
+      "stage": "check_amounts",
+      "status": "passed",
+      "message": "Line items sum and tax reconcile with total.; Currency accepted.; PO cumulative total within tolerance (0.0% variance).",
+      "detail": {
+        "checks": [
+          "amount_math",
+          "currency",
+          "po_variance"
+        ]
+      },
+      "started_at": "2026-11-29T07:12:40.195856",
+      "ended_at": "2026-11-29T07:12:40.195856"
+    },
+    {
+      "id": "eb3e0c62-ea86-461a-adcd-9b4cd525cf9e",
+      "seq": 15,
+      "stage": "decide",
+      "status": "running",
+      "message": "Synthesising business decision...",
+      "detail": {},
+      "started_at": "2026-11-29T07:12:40.212342",
+      "ended_at": null
+    },
+    {
+      "id": "5a3b1592-24df-4cd1-b6e1-a141fb3c449e",
+      "seq": 16,
+      "stage": "decide",
+      "status": "passed",
+      "message": "Decision: APPROVE (reasons: 0).",
+      "detail": {
+        "decision": "APPROVE",
+        "reason_codes": []
+      },
+      "started_at": "2026-11-29T07:12:40.231011",
+      "ended_at": "2026-11-29T07:12:40.231011"
+    },
+    {
+      "id": "14b17ea6-7b3b-455f-a7da-25f5458a7b14",
+      "seq": 17,
+      "stage": "explain",
+      "status": "running",
+      "message": "Generating explanation and vendor email...",
+      "detail": {},
+      "started_at": "2026-11-29T07:12:40.245877",
+      "ended_at": null
+    },
+    {
+      "id": "dcb1541f-f46c-4c23-b1f2-e86f184527cb",
+      "seq": 18,
+      "stage": "explain",
+      "status": "passed",
+      "message": "Explanation generated via llm.",
+      "detail": {
+        "source": "llm",
+        "has_email_draft": false
+      },
+      "started_at": "2026-11-29T07:12:43.894200",
+      "ended_at": "2026-11-29T07:12:43.894200"
+    },
+    {
+      "id": "1554aa75-0acd-429c-a013-bc90ccd31369",
+      "seq": 19,
+      "stage": "save_result",
+      "status": "running",
+      "message": "Persisting invoice record to database...",
+      "detail": {},
+      "started_at": "2026-11-29T07:12:43.923202",
+      "ended_at": null
+    },
+    {
+      "id": "dae90a7e-bd74-4d2b-a13a-b530a3327d79",
+      "seq": 20,
+      "stage": "save_result",
+      "status": "passed",
+      "message": "Result persisted with final status APPROVED.",
+      "detail": {
+        "final_status": "APPROVED"
+      },
+      "started_at": "2026-11-29T07:12:43.966917",
+      "ended_at": "2026-11-29T07:12:43.966917"
+    }
+  ]
+}

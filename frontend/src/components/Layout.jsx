@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react'
-import { NavLink, Outlet } from 'react-router-dom'
+import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { Upload, ListChecks, ClipboardCheck, BarChart3, FileText } from 'lucide-react'
 import { getDashboard } from '../api'
+import { ErrorBoundary } from './ErrorBoundary'
 
 function NavItem({ to, icon: Icon, label, badge }) {
   return (
@@ -29,11 +30,12 @@ function NavItem({ to, icon: Icon, label, badge }) {
 
 export default function Layout() {
   const [pendingCount, setPendingCount] = useState(0)
+  const location = useLocation()
 
   useEffect(() => {
     function check() {
       getDashboard()
-        .then(d => setPendingCount(d.pending_review_count || 0))
+        .then(d => setPendingCount(d?.pending_review_count || 0))
         .catch(() => {})
     }
     check()
@@ -58,7 +60,9 @@ export default function Layout() {
         </div>
       </header>
       <main className="flex-1 min-h-0 max-w-7xl w-full mx-auto px-4 sm:px-6 py-8">
-        <Outlet />
+        <ErrorBoundary key={location.pathname}>
+          <Outlet />
+        </ErrorBoundary>
       </main>
     </div>
   )

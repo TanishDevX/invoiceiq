@@ -1,0 +1,185 @@
+{
+  "id": "3bfb20ef-9bd7-4aec-ac9f-717d9a630529",
+  "filename": "01_inv_northwind_clean.pdf",
+  "file_hash": "285d2a83dc03ec77d2999e37f4474a9ca8e2bd7394ed477770448b380b130e9c",
+  "status": "completed",
+  "decision": "APPROVE",
+  "final_status": "APPROVED",
+  "vendor_id": "V001",
+  "po_number": "PO-2026-1001",
+  "po": {
+    "number": "PO-2026-1001",
+    "total": 12312.0,
+    "approved_to_date": 0.0,
+    "inferred": false
+  },
+  "duplicate_of": null,
+  "invoice_number": "INV-2026-0412",
+  "invoice_number_norm": "INV2026412",
+  "invoice_date": "2026-11-03",
+  "currency": "USD",
+  "total": 12312.0,
+  "extracted": {
+    "vendor_name": "Northwind Office Supplies Inc.",
+    "bill_to_name": "Globex Manufacturing Corp.",
+    "invoice_number": "INV-2026-0412",
+    "invoice_date": "2026-11-03",
+    "due_date": null,
+    "po_reference": "PO-2026-1001",
+    "currency": null,
+    "subtotal": 11400.0,
+    "tax_amount": 912.0,
+    "total": 12312.0,
+    "tax_inclusive": null,
+    "line_items": [
+      {
+        "description": "Ergonomic office chairs",
+        "quantity": 8.0,
+        "unit_price": 850.0,
+        "amount": 6800.0
+      },
+      {
+        "description": "Standing desk converters",
+        "quantity": 6.0,
+        "unit_price": 600.0,
+        "amount": 3600.0
+      },
+      {
+        "description": "Desk supplies bundle",
+        "quantity": 1.0,
+        "unit_price": 1000.0,
+        "amount": 1000.0
+      }
+    ],
+    "confidence": {
+      "vendor_name": 1.0,
+      "invoice_number": 1.0,
+      "invoice_date": 1.0,
+      "total": 1.0
+    },
+    "evidence": [
+      {
+        "field": "vendor_name",
+        "snippet": "Northwind Office Supplies Inc."
+      },
+      {
+        "field": "bill_to_name",
+        "snippet": "Bill To:             Globex Manufacturing Corp."
+      },
+      {
+        "field": "invoice_number",
+        "snippet": "Invoice #:           INV-2026-0412"
+      },
+      {
+        "field": "invoice_date",
+        "snippet": "Date:            2026-11-03"
+      },
+      {
+        "field": "po_reference",
+        "snippet": "PO Number:        PO-2026-1001"
+      },
+      {
+        "field": "subtotal",
+        "snippet": "Subtotal:          $11,400.00"
+      },
+      {
+        "field": "tax_amount",
+        "snippet": "Tax (8%):            $912.00"
+      },
+      {
+        "field": "total",
+        "snippet": "TOTAL DUE:        $12,312.00"
+      }
+    ],
+    "notes": null
+  },
+  "checks": [
+    {
+      "name": "validate_fields",
+      "status": "pass",
+      "outcome": null,
+      "code": null,
+      "message": "All critical fields present with sufficient confidence.",
+      "details": {}
+    },
+    {
+      "name": "check_vendor",
+      "status": "pass",
+      "outcome": null,
+      "code": null,
+      "message": "Vendor matched: Northwind Office Supplies Inc. (V001).",
+      "details": {
+        "vendor_id": "V001",
+        "vendor_name": "Northwind Office Supplies Inc.",
+        "match_type": "exact_normalized",
+        "match_score": 100.0
+      }
+    },
+    {
+      "name": "check_duplicate",
+      "status": "pass",
+      "outcome": null,
+      "code": null,
+      "message": "No duplicate invoice found.",
+      "details": {}
+    },
+    {
+      "name": "match_po",
+      "status": "pass",
+      "outcome": null,
+      "code": null,
+      "message": "Matched purchase order 'PO-2026-1001'.",
+      "details": {
+        "po_number": "PO-2026-1001",
+        "status": "open"
+      }
+    },
+    {
+      "name": "amount_math",
+      "status": "pass",
+      "outcome": null,
+      "code": null,
+      "message": "Line items sum and tax reconcile with total.",
+      "details": {
+        "total_cents": 1231200,
+        "calculated_cents": 1231200
+      }
+    },
+    {
+      "name": "currency",
+      "status": "pass",
+      "outcome": null,
+      "code": null,
+      "message": "Currency accepted.",
+      "details": {}
+    },
+    {
+      "name": "po_variance",
+      "status": "pass",
+      "outcome": null,
+      "code": null,
+      "message": "PO cumulative total within tolerance (0.0% variance).",
+      "details": {
+        "po_number": "PO-2026-1001",
+        "approved_to_date": 0.0,
+        "this_invoice": 12312.0,
+        "cumulative_total": 12312.0,
+        "po_total": 12312.0,
+        "variance_pct": 0.0
+      }
+    }
+  ],
+  "reasons": [],
+  "explanation": "The invoice INV\u20112026\u20110412 from Northwind Office Supplies Inc., dated 2026\u201111\u201103 for\u202f$12,312.00 has been approved. The invoice lists PO\u20112026\u20111001, but the system did not find a matching PO record (Matched PO ID:\u202fFalse). No issues were identified in any of the evaluated checks, so the approval stands.",
+  "explanation_source": "llm",
+  "email_draft": null,
+  "error": null,
+  "reviewed_by": null,
+  "reviewed_at": null,
+  "review_action": null,
+  "review_note": null,
+  "events_count": 20,
+  "created_at": "2026-11-29T07:12:39.673408",
+  "finished_at": "2026-11-29T07:12:43.945383",
+  "processing_ms": 4272
+}

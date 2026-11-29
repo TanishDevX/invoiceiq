@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { motion } from 'framer-motion'
-import { RefreshCw, TrendingUp, FileText, Clock, DollarSign, CheckCircle2, AlertTriangle, XCircle, PauseCircle } from 'lucide-react'
+import { RefreshCw, TrendingUp, FileText, Clock, DollarSign } from 'lucide-react'
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
   PieChart, Pie, Cell, Legend
@@ -10,7 +10,7 @@ import { getDashboard, adminReset } from '../api'
 import { DecisionBadge } from '../components/DecisionBadge'
 import { Card, CardHeader, CardBody, ErrorBanner, Skeleton, Badge } from '../components/UI'
 import { ConfirmModal } from '../components/ConfirmModal'
-import { formatMoney, formatDuration, formatDatetime } from '../format'
+import { formatMoney, formatDuration, formatPercent } from '../format'
 
 const DECISION_COLORS = {
   APPROVE: '#10b981',
@@ -115,20 +115,20 @@ export default function DashboardPage() {
     }
   }
 
-  const decisions = data?.decisions || {}
+  const byDecision = data?.by_decision || data?.decisions || {}
   const totalInvoices = data?.total_invoices || 0
   const approvedTotal = data?.approved_total || 0
-  const avgDurationMs = data?.avg_processing_time_ms || 0
-  const touchlessRate = data?.touchless_rate || 0
+  const avgDurationMs = data?.avg_processing_time_ms || data?.avg_processing_ms || 0
+  const touchlessRate = data?.touchless_rate != null ? data.touchless_rate : 0
 
-  const pieData = Object.entries(decisions).map(([name, value]) => ({
+  const pieData = Object.entries(byDecision).map(([name, value]) => ({
     name,
-    value,
+    value: Number(value) || 0,
   }))
 
   const reasons = Object.entries(data?.reasons_breakdown || {}).map(([reason, count]) => ({
     reason,
-    count,
+    count: Number(count) || 0,
   }))
 
   return (
@@ -178,13 +178,14 @@ export default function DashboardPage() {
               label="Touchless Approval Rate"
               value={`${touchlessRate}%`}
               numericValue={touchlessRate}
-              sub={`${decisions.APPROVE || 0} auto-approved without touch`}
+              sub={`${byDecision.APPROVE || 0} auto-approved without touch`}
               color="green"
             />
             <KpiCard
               icon={DollarSign}
               label="Total Approved"
               value={formatMoney(approvedTotal, 'USD')}
+              sub="total dollar value"
               color="green"
             />
             <KpiCard

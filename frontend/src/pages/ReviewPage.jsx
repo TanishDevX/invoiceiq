@@ -64,7 +64,7 @@ function ReviewCard({ inv, onApprove, onReject, errorMsg }) {
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <div className="flex items-center gap-2">
-              <span className="font-bold text-slate-900 text-base">{inv.vendor_name || 'Unknown Vendor'}</span>
+              <span className="font-bold text-slate-900 text-base">{inv.vendor_name || inv.vendor_id || 'Unknown Vendor'}</span>
               <Badge color="amber">PENDING REVIEW</Badge>
             </div>
             <p className="text-xs text-slate-500 mt-1">
@@ -188,7 +188,7 @@ export default function ReviewPage() {
     setError(null)
     try {
       const res = await getInvoices({ limit: 100 })
-      setInvoices(res)
+      setInvoices(res || [])
     } catch (err) {
       setError(err.message)
     } finally {
@@ -214,7 +214,7 @@ export default function ReviewPage() {
         type: 'success',
       })
       // Optimistically remove from list
-      setInvoices(prev => prev ? prev.filter(i => i.id !== invoice.id) : prev)
+      setInvoices(prev => prev ? prev.filter(i => i.id !== invoice.id) : [])
       load()
     } catch (err) {
       setActionError(prev => ({ ...prev, [invoice.id]: err.message }))
@@ -223,7 +223,11 @@ export default function ReviewPage() {
     }
   }
 
-  const reviewItems = filterReviewItems(invoices)
+  const reviewFilter = filterReviewItems(invoices)
+  // Handles either an array or object { pendingReview, onHold }
+  const reviewItems = Array.isArray(reviewFilter)
+    ? reviewFilter
+    : (Array.isArray(reviewFilter?.pendingReview) ? reviewFilter.pendingReview : [])
 
   return (
     <div className="space-y-6">
@@ -244,9 +248,9 @@ export default function ReviewPage() {
             <div className="w-12 h-12 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto shadow-xs">
               <CheckSquare size={22} />
             </div>
-            <h2 className="text-base font-bold text-slate-800">All caught up!</h2>
+            <h2 className="text-base font-bold text-slate-800">No invoices awaiting review</h2>
             <p className="text-xs text-slate-500 max-w-sm mx-auto">
-              There are no pending invoices waiting for human review at this time.
+              All processed invoices have either been approved, resolved, or placed on hold.
             </p>
           </CardBody>
         </Card>

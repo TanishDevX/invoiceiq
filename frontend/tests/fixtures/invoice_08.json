@@ -1,0 +1,153 @@
+{
+  "id": "f3dbe51f-c41a-4160-ab3b-725f88683155",
+  "filename": "08_inv_apex_missing_fields.pdf",
+  "file_hash": "66d44f3f547b4796c5668659b938c529b92a84cebfec41a9f8f83bbd4eb8a368",
+  "status": "completed",
+  "decision": "HOLD",
+  "final_status": "ON_HOLD",
+  "vendor_id": null,
+  "po_number": null,
+  "po": null,
+  "duplicate_of": null,
+  "invoice_number": null,
+  "invoice_number_norm": null,
+  "invoice_date": null,
+  "currency": "USD",
+  "total": 2000.0,
+  "extracted": {
+    "vendor_name": "Apex Cloud Services Ltd",
+    "bill_to_name": "Globex Manufacturing Corp.",
+    "invoice_number": null,
+    "invoice_date": null,
+    "due_date": null,
+    "po_reference": "PO-2026-1003",
+    "currency": null,
+    "subtotal": null,
+    "tax_amount": null,
+    "total": 2000.0,
+    "tax_inclusive": null,
+    "line_items": [
+      {
+        "description": "Cloud hosting - November",
+        "quantity": null,
+        "unit_price": null,
+        "amount": 2000.0
+      }
+    ],
+    "confidence": {
+      "vendor_name": 1.0,
+      "invoice_number": 0.0,
+      "invoice_date": 0.0,
+      "total": 1.0
+    },
+    "evidence": [
+      {
+        "field": "vendor_name",
+        "snippet": "Apex Cloud Services Ltd"
+      },
+      {
+        "field": "bill_to_name",
+        "snippet": "Bill To: Globex Manufacturing Corp."
+      },
+      {
+        "field": "po_reference",
+        "snippet": "Purchase Order: PO-2026-1003"
+      },
+      {
+        "field": "line_items.description",
+        "snippet": "Cloud hosting - November"
+      },
+      {
+        "field": "line_items.amount",
+        "snippet": "$2,000.00"
+      },
+      {
+        "field": "total",
+        "snippet": "TOTAL: $2,000.00"
+      }
+    ],
+    "notes": null
+  },
+  "checks": [
+    {
+      "name": "validate_fields",
+      "status": "failed",
+      "outcome": "HOLD",
+      "code": "MISSING_CRITICAL",
+      "message": "Missing critical invoice field(s): invoice_number, invoice_date.",
+      "details": {
+        "missing": [
+          "invoice_number",
+          "invoice_date"
+        ]
+      }
+    },
+    {
+      "name": "check_vendor",
+      "status": "skipped",
+      "outcome": null,
+      "code": null,
+      "message": "Skipped because critical fields are missing.",
+      "details": {}
+    },
+    {
+      "name": "check_duplicate",
+      "status": "skipped",
+      "outcome": null,
+      "code": null,
+      "message": "Skipped because critical fields are missing.",
+      "details": {}
+    },
+    {
+      "name": "match_po",
+      "status": "skipped",
+      "outcome": null,
+      "code": null,
+      "message": "Skipped because critical fields are missing.",
+      "details": {}
+    },
+    {
+      "name": "amount_math",
+      "status": "skipped",
+      "outcome": null,
+      "code": null,
+      "message": "Skipped because critical fields are missing.",
+      "details": {}
+    },
+    {
+      "name": "currency",
+      "status": "skipped",
+      "outcome": null,
+      "code": null,
+      "message": "Skipped because critical fields are missing.",
+      "details": {}
+    },
+    {
+      "name": "po_variance",
+      "status": "skipped",
+      "outcome": null,
+      "code": null,
+      "message": "Skipped because critical fields are missing.",
+      "details": {}
+    }
+  ],
+  "reasons": [
+    {
+      "code": "MISSING_CRITICAL",
+      "message": "Missing critical invoice field(s): invoice_number, invoice_date.",
+      "severity": "HOLD"
+    }
+  ],
+  "explanation": "The invoice for Apex Cloud Services Ltd is on HOLD because it is missing the required critical fields\u202f\u2014\u202fthe invoice number and invoice date. Without those fields the system cannot verify the $2,000.00 total or match it to PO\u20112026\u20111003, so the hold decision is final.",
+  "explanation_source": "llm",
+  "email_draft": "Subject: Action Required: Information Needed for Your Recent Invoice from Apex Cloud Services Ltd\n\nDear Accounts Receivable Team,\n\nThank you for submitting your recent invoice. During our automated intake verification, we placed this invoice on temporary hold because we were unable to process it without the following information:\n\n  \u2022 missing invoice detail(s): invoice number, invoice date\n\nPlease provide an updated invoice or reply with the required details at your earliest convenience so we may resume processing for payment.\n\nSincerely,\nAccounts Payable Department\nGlobex Manufacturing Corp.",
+  "error": null,
+  "reviewed_by": null,
+  "reviewed_at": null,
+  "review_action": null,
+  "review_note": null,
+  "events_count": 16,
+  "created_at": "2026-11-29T07:49:22.673750",
+  "finished_at": "2026-11-29T07:50:17.883485",
+  "processing_ms": 55210
+}

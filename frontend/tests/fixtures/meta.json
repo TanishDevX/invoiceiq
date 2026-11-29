@@ -1,0 +1,79 @@
+{
+  "stages": [
+    {
+      "name": "read_document",
+      "label": "Read Document",
+      "description": "Extract text or run OCR on document"
+    },
+    {
+      "name": "extract_fields",
+      "label": "Extract Fields",
+      "description": "Extract structured fields using LLM or cache"
+    },
+    {
+      "name": "validate_fields",
+      "label": "Validate Fields",
+      "description": "Validate critical fields and confidence scores"
+    },
+    {
+      "name": "check_vendor",
+      "label": "Check Vendor",
+      "description": "Match vendor against approved master list"
+    },
+    {
+      "name": "check_duplicate",
+      "label": "Check Duplicate",
+      "description": "Check for duplicate prior invoices"
+    },
+    {
+      "name": "match_po",
+      "label": "Match Purchase Order",
+      "description": "Match or infer associated purchase order"
+    },
+    {
+      "name": "check_amounts",
+      "label": "Check Amounts",
+      "description": "Verify line item math, currency, and PO variance"
+    },
+    {
+      "name": "decide",
+      "label": "Synthesize Decision",
+      "description": "Synthesize deterministic decision and reasons"
+    },
+    {
+      "name": "explain",
+      "label": "Generate Explanation",
+      "description": "Generate human explanation and vendor email draft"
+    },
+    {
+      "name": "save_result",
+      "label": "Save Result",
+      "description": "Persist final decision and invoice state to database"
+    }
+  ],
+  "decisions": [
+    "APPROVE",
+    "REVIEW",
+    "HOLD",
+    "REJECT"
+  ],
+  "final_statuses": [
+    "APPROVED",
+    "PENDING_REVIEW",
+    "ON_HOLD",
+    "REJECTED"
+  ],
+  "statuses": [
+    "queued",
+    "processing",
+    "completed",
+    "failed"
+  ],
+  "statuses_for_events": [
+    "running",
+    "passed",
+    "warning",
+    "failed",
+    "skipped"
+  ]
+}
