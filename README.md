@@ -1,111 +1,170 @@
 # InvoiceIQ
 
-Autonomous, explainable accounts-payable invoice processing & 3-way matching pipeline built with FastAPI, LangGraph, SQLAlchemy, and React.
+**InvoiceIQ** is an accounts-payable invoice processing and 3-way matching system built with FastAPI, LangGraph, SQLAlchemy, and React. It ingests PDF or image invoices, extracts structured fields using an LLM with schema validation and SHA-256 caching, runs deterministic business checks against vendor and purchase-order records, and produces an auditable decision (`APPROVE`, `REVIEW`, `HOLD`, or `REJECT`) with a plain-English explanation and a human review queue.
 
-## Architecture
+**Live URL:** `<LIVE_URL_PLACEHOLDER>`
 
-```
-+-------------------+      HTTP / SSE       +-------------------------------+
-|  React + Vite UI  | <-------------------> |        FastAPI Backend        |
-|  (frontend/dist)  |                       |  /api/invoices, /api/reviews, |
-+-------------------+                       |  /api/dashboard, /api/admin   |
-                                            +---------------+---------------+
-                                                            |
-                                            +---------------v---------------+
-                                            |   LangGraph 6-Stage Pipeline  |
-                                            |  (single-worker + SQLite/PG)  |
-                                            +---------------+---------------+
-                                                            |
-                                            +---------------v---------------+
-                                            |  SQLite (local) / Neon PG     |
-                                            |  + ExtractionCache (by hash)  |
-                                            +-------------------------------+
-```
+---
 
-## Pipeline Graph
+## The Problem
 
-1. `read_document` — Extracts text from digital PDFs via PyMuPDF (optional RapidOCR fallback for scanned PDFs).
-2. `extract_fields` — Extracts structured header & line items via Groq LLM (with `ExtractionCache` keyed by `file_hash`).
-3. `normalize` — Normalizes currency, dates, tax, and decimal totals.
-4. `validate_fields` — Checks required fields (invoice number, date, vendor, total, PO reference).
-5. `check_duplicate` — Detects duplicate invoice numbers per vendor or matching file hashes.
-6. `match_vendor` — Fuzzy/exact match against seeded `vendors` table; rejects unknown or blocked vendors.
-7. `match_po` — Matches or infers open `purchase_orders` for the vendor.
-8. `check_math` — Verifies line-item arithmetic and tax/subtotal/total consistency.
-9. `check_variance` — Compares invoice total against remaining PO balance (5% tolerance).
-10. `decide` — Deterministic rule engine (`APPROVE`, `REVIEW`, `HOLD`, `REJECT`).
-11. `explain` — Generates human-readable rationale & vendor email draft (Groq LLM or deterministic template fallback).
+Accounts-payable teams receive invoices as unstructured PDFs or scans and must decide whether to pay, hold, review, or reject each one. Doing this manually is slow and error-prone; handing the decision directly to an LLM is unsafe because LLMs hallucinate numbers, miss duplicate submissions, and cannot enforce atomic purchase-order balances. InvoiceIQ separates **extraction** (LLM, cached and schema-validated) from **decisioning** (100% deterministic rules in Python), so every decision is reproducible, explainable, and backed by database state.
 
-## Decision Rules
+---
 
-| Outcome | Condition |
-| :--- | :--- |
-| **REJECT** | Duplicate invoice, unknown/blocked vendor, closed PO, math mismatch, or PO balance exceeded (>5% over remaining). |
-| **HOLD** | Missing required fields, unreadable/OCR-unavailable PDF, or missing PO reference with no open PO. |
-| **REVIEW** | Valid invoice with minor variance (within 5% tolerance) or low extraction confidence. |
-| **APPROVE** | All checks pass cleanly; PO balance is atomically consumed. |
+## 60-Second Tour
 
-## Human Review Flow
+1. **Process (`/process`)**: Upload a PDF/PNG/JPG invoice or click one of the 10 built-in sample invoices.
+2. **Live Run (`/runs/:id`)**: Watch the 10-stage LangGraph pipeline execute step-by-step via polling (`GET /api/invoices/{id}/events`), then inspect the extracted fields, check results, decision, and explanation (plus a vendor email draft on `HOLD`).
+3. **Review Centre (`/review`)**: Invoices flagged `REVIEW` land in `PENDING_REVIEW`. Reviewers can **Approve** (atomically consuming PO balance) or **Reject** (with a mandatory note).
+4. **Dashboard (`/`)**: View total invoices, auto-approve rate, effective approval rate (including human approvals), estimated time saved, and recent runs.
 
-- Invoices with `decision=REVIEW` land in `PENDING_REVIEW` in the **Review Centre**.
-- A reviewer can **Approve** (consumes PO balance atomically; `409 Conflict` if already reviewed or over PO balance) or **Reject** (requires a non-empty note; does not consume PO balance).
-- `auto_approve_rate` tracks touchless machine approvals; `effective_approval_rate` includes human approvals.
+---
 
-## Local Run
+## Decision Labels
 
-### 1. SQLite Demo Mode (Zero external dependencies)
+| Decision | Final Status | Meaning |
+| :--- | :--- | :--- |
+| **APPROVE** | `APPROVED` | All checks pass cleanly; PO balance is consumed. |
+| **REVIEW** | `PENDING_REVIEW` | Non-fatal warning (e.g., PO variance >1% and ≤5%, low extraction confidence, inferred PO, or line-item mismatch). Queued for human review. |
+| **HOLD** | `ON_HOLD` | Missing critical fields (`vendor_name`, `invoice_number`, `invoice_date`, `total`), unreadable/OCR-unavailable PDF, or PO not found. Generates a vendor email draft. |
+| **REJECT** | `REJECTED` | Fatal policy violation: duplicate invoice, unknown/blocked vendor, closed PO, currency mismatch, line-item math mismatch, or PO balance exceeded (>5% over remaining). |
+
+See [docs/DECISION_RULES.md](docs/DECISION_RULES.md) for exact thresholds and precedence (`REJECT > HOLD > REVIEW > APPROVE`).
+
+---
+
+## Local Setup
+
+### 1. Environment Configuration
 
 ```bash
 cp .env.example .env
+```
+
+For **SQLite Demo Mode (no API key required)**:
+- Leave `DATABASE_URL=sqlite:///./invoiceiq.db` (or `sqlite:///./demo.db`).
+- Leave `GROQ_API_KEY=` empty. InvoiceIQ will use deterministic template fallbacks for explanations. (Note: live LLM extraction requires `GROQ_API_KEY`, though cached sample extractions in `ExtractionCache` work without a key if pre-populated.)
+- Set `STAGE_MIN_DELAY_MS=300` for live demos (or `0` for fast tests).
+
+### 2. Backend Setup
+
+```bash
+python -m venv backend/.venv
+# Windows:
+backend\.venv\Scripts\activate
+# macOS/Linux:
+# source backend/.venv/bin/activate
+
 pip install -r backend/requirements.txt
-cd frontend && npm ci && npm run build && cd ..
+```
+
+Optional local OCR (for scanned PDFs without `OCR_SPACE_API_KEY`):
+```bash
+pip install -r backend/requirements-ocr.txt
+```
+
+Start the API server (auto-seeds `vendors`, `purchase_orders`, and `po_lines` from `backend/data/*.csv` on an empty SQLite database):
+```bash
 uvicorn app.main:app --app-dir backend --host 127.0.0.1 --port 8000
 ```
 
-### 2. Neon PostgreSQL Mode
+### 3. Frontend Setup
 
-Set `DATABASE_URL=postgresql://user:password@ep-xxx.aws.neon.tech/neondb?sslmode=require` in `.env` (automatically normalized to `postgresql+psycopg://`).
+For development (Vite dev server with `/api` proxy):
+```bash
+cd frontend
+npm install
+npm run dev
+```
 
-## Environment Variables
+For production/single-server mode (served by FastAPI from `frontend/dist`):
+```bash
+cd frontend
+npm ci
+npm run build
+```
 
-| Variable | Description | Default |
-| :--- | :--- | :--- |
-| `DATABASE_URL` | SQLite or Neon PostgreSQL URL | `sqlite:///./invoiceiq.db` |
-| `GROQ_API_KEY` | Groq API key (optional; uses template fallback if unset) | `""` |
-| `OCR_PROVIDER` | OCR provider (`auto`, `local`, `ocrspace`, `none`) | `auto` |
-| `OCR_SPACE_API_KEY` | OCR.space API key (for `ocrspace` or `auto` fallback) | `""` |
-| `STAGE_MIN_DELAY_MS` | Per-stage demo delay in ms (`300` for demos, `0` for tests) | `0` |
-| `LLM_MODEL` | Primary Groq model | `openai/gpt-oss-120b` |
-| `LLM_FALLBACK_MODEL` | Fallback Groq model | `openai/gpt-oss-20b` |
+---
 
-## Deploy on Render + Neon
+## Running the Demo Samples
 
-1. Create a Neon PostgreSQL project and copy the connection string (`?sslmode=require`).
-2. Update `region` in `render.yaml` to **match your Neon project's region**.
-3. Connect the repo in Render as a Blueprint (`render.yaml`).
-4. Set `DATABASE_URL` and `GROQ_API_KEY` in Render's environment variables.
+The 10 sample PDFs in `backend/samples/` are designed to be processed in a specific order so stateful checks (duplicates and cumulative split-PO balances) behave as intended:
 
-### Warm-up Checklist (Render Free Tier)
+1. **Reset state** before starting: `POST /api/admin/reset` (or click **Reset Demo** in the UI).
+2. **`01_inv_northwind_clean.pdf`** → `APPROVE` (establishes duplicate baseline).
+3. **`07_inv_northwind_duplicate.pdf`** → `REJECT` (must run *after* `01` to trigger duplicate detection).
+4. **`03_inv_meridian_split_1.pdf`** → `APPROVE` ($20,000 of $50,000 PO).
+5. **`04_inv_meridian_split_2.pdf`** → `APPROVE` ($20,000; cumulative $40,000).
+6. **`05_inv_meridian_split_3.pdf`** → `REJECT` ($15,000; cumulative $55,000 exceeds $50,000 PO).
+7. **`08_inv_apex_missing_fields.pdf`** → `HOLD` (missing invoice number and date; generates vendor email draft).
+8. Remaining samples (`02`, `06`, `09`, `10`) can be run in any order.
 
-Render free tier sleeps after ~15 minutes of idle time:
-1. Hit `GET /api/health` to wake the service.
-2. Run `python scripts/prewarm.py https://<your-app>.onrender.com` to populate `ExtractionCache` and reset demo state.
+See [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md) for a narrated 4.5-minute walkthrough.
 
-## Tests & Verification
+---
 
-- **Full E2E**: `python scripts/e2e.py http://127.0.0.1:8000`
-- **Pytest**: `pytest backend/tests --timeout=60 --timeout-method=thread` (71 passed, 5 failed, 3 skipped in 9.21s).
+## Running Tests
 
-## OCR Providers
+### Backend (`pytest`)
+Run from `backend/` (or with `PYTHONPATH=backend`):
+```bash
+cd backend
+pytest tests --timeout=60 --timeout-method=thread
+```
+Live LLM tests are marked `@pytest.mark.llm` and skipped unless `RUN_LLM_TESTS=1`.
 
-| Provider | When used | Notes |
-| :--- | :--- | :--- |
-| `local` | `rapidocr-onnxruntime` installed | Install locally via `pip install -r backend/requirements-ocr.txt` (excluded from `requirements.txt` to stay under Render Free 512 MB RAM). |
-| `ocrspace` | `OCR_SPACE_API_KEY` set | Free tier: 1 MB/file (auto-compressed JPEG), 3 PDF pages, 500 req/day per IP. |
-| `none` | Neither available | Scanned PDFs route to `HOLD` (`ON_HOLD`) with an explicit reason. |
-| `auto` (default) | Resolves `local` → `ocrspace` → `none` | Reported on `GET /api/health` as `ocr_provider` and `ocr_available`. |
+### Frontend (`vitest`)
+```bash
+cd frontend
+npm test
+```
 
-## Known Limitations
+---
 
-- **Windows Sandbox `pytest` hang**: Running `pytest` inside a restricted Windows sandbox hangs in `TestClient` (`anyio.from_thread.start_blocking_portal` → `asyncio.windows_events._make_self_pipe` → `socket.socketpair()` → `lsock.accept()`). Running `pytest` outside the sandbox completes cleanly.
-- **OCR on Render Free**: `rapidocr-onnxruntime` is excluded from `backend/requirements.txt` to stay within Render Free's 512 MB RAM limit; Render uses `OCR_PROVIDER=ocrspace` (or `HOLD`s scanned PDFs if `OCR_SPACE_API_KEY` is unset).
+## Project Layout
+
+```text
+.
+├── backend/
+│   ├── app/
+│   │   ├── api/          # FastAPI routers (invoices, reviews, samples, dashboard, admin, meta)
+│   │   ├── pipeline/     # LangGraph pipeline (ingest, extract_fields, checks, decide, explain, persist, runner, event_writer)
+│   │   ├── config.py     # Pydantic settings & business rule thresholds
+│   │   ├── database.py   # SQLAlchemy engine & session setup (SQLite / PostgreSQL)
+│   │   ├── llm.py        # ChatGroq client & 3-tier structured extraction
+│   │   ├── main.py       # FastAPI app, /api/health, SPA static serving
+│   │   ├── models.py     # ORM models (Vendor, PurchaseOrder, POLine, Invoice, StageEvent, ReviewAction, ExtractionCache)
+│   │   ├── ocr.py        # OCR provider resolution (local RapidOCR / OCR.space / none)
+│   │   └── schemas.py    # Pydantic request/response & extraction schemas
+│   ├── data/             # Seed CSVs (vendors.csv, purchase_orders.csv, po_lines.csv)
+│   ├── samples/          # 10 sample PDFs + manifest.json + expected_extraction.json
+│   └── tests/            # Pytest suite
+├── frontend/
+│   ├── src/
+│   │   ├── components/   # Layout, PipelineTimeline, DecisionBadge, ConfirmModal, UI
+│   │   ├── hooks/        # useRun.jsx (live polling)
+│   │   └── pages/        # DashboardPage, ProcessPage, RunPage, RunsPage, ReviewPage
+│   └── tests/            # Vitest suite
+├── docs/                 # Architecture, API, Decision Rules, Assumptions, AI Governance, Demo Script
+├── scripts/              # E2E, seeding, prewarm, and CLI utilities
+├── render.yaml           # Render Blueprint (Python web service + Neon PostgreSQL)
+└── .env.example          # Environment variable template
+```
+
+---
+
+## Limitations
+
+- **Single-worker sequential pipeline**: `run_pipeline` acquires a global `threading.Lock` (`_pipeline_lock`), so invoices are processed one at a time in-process.
+- **No authentication or RBAC**: All endpoints, including `POST /api/admin/reset` and `POST /api/invoices/{id}/review`, are unauthenticated.
+- **Single currency (USD)**: Cross-currency conversion is not implemented; non-USD invoices are rejected.
+- **OCR on Render Free**: `rapidocr-onnxruntime` is excluded from `backend/requirements.txt` to stay within Render Free's 512 MB RAM limit; Render relies on `OCR_PROVIDER=ocrspace` (or routes scanned PDFs to `HOLD` if `OCR_SPACE_API_KEY` is unset).
+- **Windows Sandbox `pytest` hang**: Running `pytest` inside a restricted Windows sandbox can hang in `TestClient` (`socket.socketpair()`). Run `pytest` outside the sandbox.
+
+## What I'd Build Next
+
+1. **Authentication & RBAC** for reviewer actions and admin reset endpoints.
+2. **Async job queue** (e.g., Celery/RQ/Arq) to replace the in-process `_pipeline_lock` for concurrent multi-worker scaling.
+3. **Multi-currency support** with FX rate lookup at invoice date.
+4. **ERP/Accounting webhook integration** to push `APPROVED` invoices and pull live vendor/PO master data.
