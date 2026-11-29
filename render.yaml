@@ -6,7 +6,7 @@ services:
     # TODO: must equal the Neon project's region (e.g., oregon, frankfurt, singapore)
     region: singapore
     healthCheckPath: /api/health
-    buildCommand: pip install -r backend/requirements.txt && cd frontend && npm ci && npm run build
+    buildCommand: pip install -r backend/requirements.txt && cd frontend && npm install && npm run build
     startCommand: uvicorn app.main:app --app-dir backend --host 0.0.0.0 --port $PORT
     envVars:
       - key: PYTHON_VERSION
