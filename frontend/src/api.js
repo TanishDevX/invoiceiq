@@ -23,6 +23,16 @@ async function request(path, options = {}) {
   return res.json()
 }
 
+export function ensureUtcIso(ts) {
+  if (!ts || typeof ts !== 'string') return ts || null
+  const s = ts.trim()
+  if (!s) return null
+  if (/^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}/.test(s) && !/(Z|[+-]\d{2}:?\d{2})$/i.test(s)) {
+    return s.replace(' ', 'T') + 'Z'
+  }
+  return s
+}
+
 /**
  * Normalizes a single invoice object ensuring all required UI properties exist
  * and numbers are finite numbers.
@@ -104,12 +114,12 @@ export function normalizeInvoice(raw) {
     email_draft: raw.email_draft || null,
     error: raw.error || null,
     reviewed_by: raw.reviewed_by || null,
-    reviewed_at: raw.reviewed_at || null,
+    reviewed_at: ensureUtcIso(raw.reviewed_at),
     review_action: raw.review_action || null,
     review_note: raw.review_note || null,
     events_count: Number(raw.events_count) || 0,
-    created_at: raw.created_at || null,
-    finished_at: raw.finished_at || null,
+    created_at: ensureUtcIso(raw.created_at),
+    finished_at: ensureUtcIso(raw.finished_at),
     processing_ms: Number.isFinite(Number(raw.processing_ms)) ? Number(raw.processing_ms) : null,
   }
 }
@@ -127,9 +137,9 @@ export function normalizeEvent(ev) {
     message: ev.message || '',
     detail: ev.detail || ev.details || null,
     details: ev.details || ev.detail || null,
-    started_at: ev.started_at || ev.created_at || null,
-    ended_at: ev.ended_at || ev.created_at || null,
-    created_at: ev.created_at || ev.started_at || null,
+    started_at: ensureUtcIso(ev.started_at || ev.created_at),
+    ended_at: ensureUtcIso(ev.ended_at || ev.created_at),
+    created_at: ensureUtcIso(ev.created_at || ev.started_at),
   }
 }
 
@@ -153,7 +163,7 @@ export function normalizeReview(item) {
     review_action: reviewAction,
     reviewed_by: item.reviewed_by || null,
     review_note: item.review_note || null,
-    reviewed_at: item.reviewed_at || null,
+    reviewed_at: ensureUtcIso(item.reviewed_at),
   }
 }
 

@@ -199,3 +199,32 @@ def test_reviewer_validation():
     # Note > 500 chars -> 422
     r5 = client.post("/api/invoices/inv-rev-1/review", json={"action": "approve", "reviewer": "Alice", "note": "N" * 501})
     assert r5.status_code == 422
+
+
+def test_event_writer_flush_timeout_does_not_hang():
+    import threading
+    import time
+    from app.pipeline.event_writer import EventWriter
+
+    blocker = threading.Event()
+
+    def slow_session_factory():
+        raise RuntimeError("unused")
+
+    writer = EventWriter(slow_session_factory, sync_mode=False)
+    # Force a task into the queue and block the worker thread by replacing _write_item or holding a task
+    with writer._queue.all_tasks_done:
+        writer._queue.unfinished_tasks += 1
+
+    t0 = time.monotonic()
+    ok = writer.flush(timeout=0.1)
+    elapsed = time.monotonic() - t0
+    assert ok is False
+    assert elapsed < 1.0
+
+    # Clean up unfinished_tasks so close() doesn't block
+    with writer._queue.all_tasks_done:
+        writer._queue.unfinished_tasks = max(0, writer._queue.unfinished_tasks - 1)
+        writer._queue.all_tasks_done.notify_all()
+    blocker.set()
+    writer.close()

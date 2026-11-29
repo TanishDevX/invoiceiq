@@ -4,7 +4,9 @@ import {
   normalizeEvent,
   normalizeDashboard,
   normalizeReview,
+  ensureUtcIso,
 } from '../src/api.js'
+import { timeAgo } from '../src/format.js'
 
 // Import fixtures
 import healthFixture from './fixtures/health.json'
@@ -119,5 +121,14 @@ describe('API Contract Tests — Response Normalization', () => {
     expect(rev.reviewed_by).toBe('Test Reviewer')
     expect(rev.vendor_name).toBe('Brightline Logistics LLC')
     expect(Number.isFinite(rev.total)).toBe(true)
+  })
+
+  it('normalizes naive UTC timestamps by appending Z and timeAgo treats them as UTC', () => {
+    const naiveNow = new Date().toISOString().replace('Z', '')
+    expect(ensureUtcIso(naiveNow)).toBe(naiveNow + 'Z')
+
+    const inv = normalizeInvoice({ id: 'ts-1', created_at: naiveNow })
+    expect(inv.created_at.endsWith('Z')).toBe(true)
+    expect(timeAgo(inv.created_at)).toMatch(/^(0s ago|1s ago|just now)$/)
   })
 })

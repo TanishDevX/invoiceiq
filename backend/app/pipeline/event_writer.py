@@ -139,10 +139,23 @@ class EventWriter:
         except Exception as e:
             logger.warning(f"EventWriter failed to persist event for invoice {item.get('invoice_id')}: {e}")
 
-    def flush(self) -> None:
-        """Wait until all pending events in the queue have been written."""
+    def flush(self, timeout: float = 10.0) -> bool:
+        """Wait until all pending events in the queue have been written, bounded by timeout."""
         if not self.sync_mode and self._thread and self._thread.is_alive():
-            self._queue.join()
+            import time
+            deadline = time.monotonic() + timeout
+            with self._queue.all_tasks_done:
+                while self._queue.unfinished_tasks:
+                    remaining = deadline - time.monotonic()
+                    if remaining <= 0:
+                        logger.error(
+                            "EventWriter.flush() timed out after %.1fs with %d unfinished task(s); continuing.",
+                            timeout,
+                            self._queue.unfinished_tasks,
+                        )
+                        return False
+                    self._queue.all_tasks_done.wait(timeout=remaining)
+        return True
 
     def close(self) -> None:
         """Flush and terminate the worker thread."""
