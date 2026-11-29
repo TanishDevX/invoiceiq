@@ -14,7 +14,10 @@ import {
   Mail,
   ShieldAlert,
   Sparkles,
-  Info
+  Info,
+  UserCheck,
+  CheckCircle2,
+  XCircle
 } from 'lucide-react'
 import { useRun } from '../hooks/useRun.jsx'
 import { useMeta, getStageList } from '../meta.jsx'
@@ -22,7 +25,7 @@ import { deriveStages } from '../deriveStages'
 import { DecisionBadge, StatusDot } from '../components/DecisionBadge'
 import { PipelineTimeline } from '../components/PipelineTimeline'
 import { Card, CardHeader, CardBody, Badge, Skeleton, SkeletonText, ErrorBanner, ReconnectingBanner, Spinner } from '../components/UI'
-import { formatMoney, formatDate, formatDuration, formatConfidence } from '../format'
+import { formatMoney, formatDate, formatDatetime, formatDuration, formatConfidence } from '../format'
 import { invoiceFileUrl } from '../api'
 import { getPoDisplayData } from '../runUtils'
 
@@ -360,6 +363,42 @@ export default function RunPage() {
                         </Link>
                       </div>
                     )}
+                  </div>
+                )}
+              </CardBody>
+            </Card>
+          )}
+
+          {/* Human review card (shown only when review_action is set) */}
+          {invoice?.review_action && (
+            <Card className={invoice.final_status === 'APPROVED' ? 'border-emerald-200' : 'border-rose-200'}>
+              <CardHeader className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <UserCheck size={16} className="text-slate-600" />
+                  <h2 className="font-semibold text-slate-800 text-sm">Human review</h2>
+                </div>
+                <Badge color={invoice.final_status === 'APPROVED' ? 'green' : 'red'}>
+                  {invoice.final_status === 'APPROVED' ? <CheckCircle2 size={12} /> : <XCircle size={12} />}
+                  <span>{invoice.final_status || invoice.review_action.toUpperCase()}</span>
+                </Badge>
+              </CardHeader>
+              <CardBody className="space-y-2.5 text-sm">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
+                  <span>
+                    Reviewed by <strong className="text-slate-900">{invoice.reviewed_by || 'Unknown'}</strong>
+                  </span>
+                  {invoice.reviewed_at && (
+                    <span className="text-slate-400">{formatDatetime(invoice.reviewed_at)}</span>
+                  )}
+                </div>
+                {invoice.decision && (
+                  <p className="text-xs text-slate-500">
+                    System recommended: <span className="font-semibold text-slate-700">{invoice.decision}</span>
+                  </p>
+                )}
+                {invoice.review_note && (
+                  <div className="bg-slate-50 border border-slate-100 rounded-lg p-3 text-xs text-slate-700">
+                    {invoice.review_note}
                   </div>
                 )}
               </CardBody>

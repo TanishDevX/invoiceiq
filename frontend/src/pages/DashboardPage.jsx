@@ -1,22 +1,31 @@
 import React, { useCallback, useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { motion } from 'framer-motion'
-import { RefreshCw, TrendingUp, FileText, Clock, DollarSign } from 'lucide-react'
+import {
+  RefreshCw,
+  TrendingUp,
+  FileText,
+  Clock,
+  DollarSign,
+  AlertTriangle,
+  UserCheck,
+  CheckCircle2,
+  XCircle,
+} from 'lucide-react'
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
   PieChart, Pie, Cell, Legend
 } from 'recharts'
 import { getDashboard, adminReset } from '../api'
-import { DecisionBadge } from '../components/DecisionBadge'
 import { Card, CardHeader, CardBody, ErrorBanner, Skeleton, Badge } from '../components/UI'
 import { ConfirmModal } from '../components/ConfirmModal'
-import { formatMoney, formatDuration, formatPercent } from '../format'
+import { formatMoney, formatDuration, formatDatetime, timeAgo } from '../format'
 
-const DECISION_COLORS = {
-  APPROVE: '#10b981',
-  REVIEW: '#f59e0b',
-  HOLD: '#0284c7',
-  REJECT: '#f43f5e',
+const OUTCOME_COLORS = {
+  APPROVED: '#10b981',
+  PENDING_REVIEW: '#f59e0b',
+  ON_HOLD: '#0284c7',
+  REJECTED: '#f43f5e',
 }
 
 function CountUp({ end, duration = 500, prefix = '', suffix = '' }) {
@@ -115,16 +124,22 @@ export default function DashboardPage() {
     }
   }
 
-  const byDecision = data?.by_decision || data?.decisions || {}
+  const byDecision = data?.by_decision || { APPROVE: 0, REVIEW: 0, HOLD: 0, REJECT: 0 }
+  const byOutcome = data?.by_outcome || { APPROVED: 0, PENDING_REVIEW: 0, ON_HOLD: 0, REJECTED: 0 }
+  const human = data?.human || { pending_review: 0, reviewed_approved: 0, reviewed_rejected: 0, total_reviewed: 0 }
+  const amounts = data?.amounts || { auto_approved_amount: 0, human_approved_amount: 0 }
   const totalInvoices = data?.total_invoices || 0
   const approvedTotal = data?.approved_total || 0
   const avgDurationMs = data?.avg_processing_time_ms || data?.avg_processing_ms || 0
   const touchlessRate = data?.touchless_rate != null ? data.touchless_rate : 0
+  const recentReviews = data?.recent_reviews || []
 
-  const pieData = Object.entries(byDecision).map(([name, value]) => ({
-    name,
-    value: Number(value) || 0,
-  }))
+  const pieData = Object.entries(byOutcome)
+    .map(([name, value]) => ({
+      name,
+      value: Number(value) || 0,
+    }))
+    .filter(d => d.value > 0)
 
   const reasons = Object.entries(data?.reasons_breakdown || {}).map(([reason, count]) => ({
     reason,
@@ -162,9 +177,9 @@ export default function DashboardPage() {
       {error && <ErrorBanner message={error} onRetry={load} />}
 
       {/* KPI Tiles */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
         {loading && !data ? (
-          Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-28" />)
+          Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-28" />)
         ) : (
           <>
             <KpiCard
@@ -174,19 +189,37 @@ export default function DashboardPage() {
               color="blue"
             />
             <KpiCard
-              icon={TrendingUp}
-              label="Touchless Approval Rate"
-              value={`${touchlessRate}%`}
-              numericValue={touchlessRate}
-              sub={`${byDecision.APPROVE || 0} auto-approved without touch`}
-              color="green"
-            />
-            <KpiCard
               icon={DollarSign}
               label="Total Approved"
               value={formatMoney(approvedTotal, 'USD')}
-              sub="total dollar value"
+              sub={amounts.human_approved_amount > 0
+                ? `${formatMoney(amounts.auto_approved_amount, 'USD')} auto + ${formatMoney(amounts.human_approved_amount, 'USD')} human`
+                : 'final approved value'}
               color="green"
+            />
+            <KpiCard
+              icon={TrendingUp}
+              label="Touchless Rate"
+              value={`${touchlessRate}%`}
+              numericValue={touchlessRate}
+              sub="auto-approved with no human touch"
+              color="green"
+            />
+            <Link to="/review" className="block focus:outline-none">
+              <KpiCard
+                icon={AlertTriangle}
+                label="Awaiting Review"
+                numericValue={human.pending_review}
+                sub="click to open review queue"
+                color="amber"
+              />
+            </Link>
+            <KpiCard
+              icon={UserCheck}
+              label="Human-Reviewed"
+              numericValue={human.total_reviewed}
+              sub={`${human.reviewed_approved} approved / ${human.reviewed_rejected} rejected`}
+              color="blue"
             />
             <KpiCard
               icon={Clock}
@@ -201,16 +234,28 @@ export default function DashboardPage() {
 
       {/* Charts Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Decisions breakdown */}
+        {/* Final Outcomes breakdown */}
         <Card hover>
-          <CardHeader>
-            <h2 className="font-semibold text-slate-800 text-sm">Decisions Breakdown</h2>
+          <CardHeader className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="font-semibold text-slate-800 text-sm">
+                Final Outcomes
+                {human.total_reviewed > 0 && (
+                  <span className="ml-2 text-xs font-normal text-slate-500">
+                    (incl. {human.total_reviewed} human-reviewed)
+                  </span>
+                )}
+              </h2>
+              <p className="text-[11px] text-slate-400 mt-0.5">
+                Machine decisions: APPROVE {byDecision.APPROVE || 0} / REVIEW {byDecision.REVIEW || 0} / REJECT {byDecision.REJECT || 0}
+              </p>
+            </div>
           </CardHeader>
           <CardBody className="h-72 flex items-center justify-center">
             {loading && !data ? (
               <Skeleton className="w-full h-full" />
             ) : pieData.length === 0 ? (
-              <p className="text-slate-400 text-sm italic">No decision data available yet.</p>
+              <p className="text-slate-400 text-sm italic">No outcome data available yet.</p>
             ) : (
               <ResponsiveContainer width="100%" height="100%">
                 <PieChart>
@@ -224,7 +269,7 @@ export default function DashboardPage() {
                     dataKey="value"
                   >
                     {pieData.map(entry => (
-                      <Cell key={entry.name} fill={DECISION_COLORS[entry.name] || '#94a3b8'} />
+                      <Cell key={entry.name} fill={OUTCOME_COLORS[entry.name] || '#94a3b8'} />
                     ))}
                   </Pie>
                   <Tooltip />
@@ -261,6 +306,70 @@ export default function DashboardPage() {
           </CardBody>
         </Card>
       </div>
+
+      {/* Recent human reviews panel */}
+      <Card>
+        <CardHeader className="flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <UserCheck size={16} className="text-slate-500" />
+            <h2 className="font-semibold text-slate-800 text-sm">Recent human reviews</h2>
+          </div>
+          <Link to="/review" className="text-xs text-blue-600 hover:underline font-medium">
+            Open Review Centre →
+          </Link>
+        </CardHeader>
+        <CardBody className="p-0">
+          {loading && !data ? (
+            <div className="p-4 space-y-2">
+              <Skeleton className="h-10" />
+              <Skeleton className="h-10" />
+            </div>
+          ) : recentReviews.length === 0 ? (
+            <div className="py-10 text-center text-sm text-slate-400">
+              No manual reviews yet
+            </div>
+          ) : (
+            <div className="divide-y divide-slate-100">
+              {recentReviews.slice(0, 10).map(r => {
+                const isApproved = r.review_action === 'APPROVED'
+                return (
+                  <Link
+                    key={r.id}
+                    to={`/runs/${r.id}`}
+                    className="flex flex-wrap items-center justify-between gap-4 px-5 py-3 hover:bg-slate-50 transition-colors"
+                  >
+                    <div className="flex items-center gap-3 min-w-0 flex-1">
+                      <Badge color={isApproved ? 'green' : 'red'}>
+                        {isApproved ? <CheckCircle2 size={12} /> : <XCircle size={12} />}
+                        <span>{isApproved ? 'Approved' : 'Rejected'}</span>
+                      </Badge>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-2 text-xs">
+                          <span className="font-semibold text-slate-800 truncate">{r.vendor_name}</span>
+                          <span className="text-slate-400 font-mono">#{r.invoice_number || 'N/A'}</span>
+                        </div>
+                        {r.review_note && (
+                          <p className="text-xs text-slate-500 truncate max-w-md">{r.review_note}</p>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-4 text-xs shrink-0">
+                      <span className="font-bold text-slate-900 tabular-nums">
+                        {formatMoney(r.total, r.currency)}
+                      </span>
+                      <span className="text-slate-600 font-medium">{r.reviewed_by || 'Unknown'}</span>
+                      <span className="text-slate-400" title={formatDatetime(r.reviewed_at)}>
+                        {timeAgo(r.reviewed_at)}
+                      </span>
+                    </div>
+                  </Link>
+                )
+              })}
+            </div>
+          )}
+        </CardBody>
+      </Card>
 
       {resetModal && (
         <ConfirmModal

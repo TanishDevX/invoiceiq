@@ -1,0 +1,93 @@
+{
+  "total_invoices": 2,
+  "by_decision": {
+    "APPROVE": 1,
+    "REVIEW": 1,
+    "HOLD": 0,
+    "REJECT": 0
+  },
+  "by_final_status": {
+    "APPROVED": 2,
+    "PENDING_REVIEW": 0,
+    "ON_HOLD": 0,
+    "REJECTED": 0
+  },
+  "by_outcome": {
+    "APPROVED": 2,
+    "PENDING_REVIEW": 0,
+    "ON_HOLD": 0,
+    "REJECTED": 0
+  },
+  "pending_review_count": 0,
+  "human_overrides": 1,
+  "human": {
+    "pending_review": 0,
+    "reviewed_approved": 1,
+    "reviewed_rejected": 0,
+    "total_reviewed": 1
+  },
+  "amounts": {
+    "auto_approved_amount": 12312.0,
+    "human_approved_amount": 8962.5
+  },
+  "auto_approve_rate": 0.5,
+  "effective_approval_rate": 1.0,
+  "avg_processing_ms": 9868.6,
+  "total_amount_by_decision": {
+    "APPROVE": 12312.0,
+    "REVIEW": 8962.5,
+    "HOLD": 0.0,
+    "REJECT": 0.0
+  },
+  "total_amount_by_outcome": {
+    "APPROVED": 21274.5,
+    "PENDING_REVIEW": 0.0,
+    "ON_HOLD": 0.0,
+    "REJECTED": 0.0
+  },
+  "top_reasons": [
+    {
+      "code": "VARIANCE_WARN",
+      "count": 1
+    }
+  ],
+  "recent_invoices": [
+    {
+      "id": "70dddc4c-90f0-4f55-955c-51689fcb3dd5",
+      "filename": "02_inv_brightline_variance.pdf",
+      "status": "completed",
+      "decision": "REVIEW",
+      "final_status": "APPROVED",
+      "total": 8962.5,
+      "currency": "USD",
+      "created_at": "2026-11-29T09:35:39.003757",
+      "finished_at": "2026-11-29T09:35:47.805344"
+    },
+    {
+      "id": "2631a93c-1960-4caf-8fa3-bce22e9cb8e6",
+      "filename": "01_inv_northwind_clean.pdf",
+      "status": "completed",
+      "decision": "APPROVE",
+      "final_status": "APPROVED",
+      "total": 12312.0,
+      "currency": "USD",
+      "created_at": "2026-11-29T09:35:25.890242",
+      "finished_at": "2026-11-29T09:35:36.825761"
+    }
+  ],
+  "recent_reviews": [
+    {
+      "id": "70dddc4c-90f0-4f55-955c-51689fcb3dd5",
+      "invoice_number": "BL-88317",
+      "vendor_id": "V002",
+      "vendor_name": "Brightline Logistics LLC",
+      "total": 8962.5,
+      "currency": "USD",
+      "machine_decision": "REVIEW",
+      "review_action": "APPROVED",
+      "reviewed_by": "Test Reviewer",
+      "review_note": "Approved variance within 5% tolerance",
+      "reviewed_at": "2026-11-29T09:35:51.320432+00:00"
+    }
+  ]
+}

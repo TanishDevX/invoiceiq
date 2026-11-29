@@ -13,6 +13,7 @@ from app.api.admin import router as admin_router
 from app.api.dashboard import router as dashboard_router
 from app.api.invoices import router as invoices_router
 from app.api.meta import router as meta_router
+from app.api.reviews import router as reviews_router
 from app.api.samples import router as samples_router
 from app.config import settings
 from app import database as db
@@ -69,6 +70,7 @@ def health() -> JSONResponse:
 # Mount REST API routers
 api_router = APIRouter(prefix="/api")
 api_router.include_router(invoices_router, tags=["invoices"])
+api_router.include_router(reviews_router, tags=["reviews"])
 api_router.include_router(samples_router, tags=["samples"])
 api_router.include_router(dashboard_router, tags=["dashboard"])
 api_router.include_router(admin_router, tags=["admin"])

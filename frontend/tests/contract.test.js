@@ -3,12 +3,15 @@ import {
   normalizeInvoice,
   normalizeEvent,
   normalizeDashboard,
+  normalizeReview,
 } from '../src/api.js'
 
 // Import fixtures
 import healthFixture from './fixtures/health.json'
 import metaFixture from './fixtures/meta.json'
 import dashboardFixture from './fixtures/dashboard_summary.json'
+import dashboardAfterReviewFixture from './fixtures/dashboard_after_review.json'
+import reviewsListFixture from './fixtures/reviews_list.json'
 import invoice01Fixture from './fixtures/invoice_01.json'
 import invoice02Fixture from './fixtures/invoice_02.json'
 import invoice05Fixture from './fixtures/invoice_05.json'
@@ -92,5 +95,29 @@ describe('API Contract Tests — Response Normalization', () => {
     expect(dash.touchless_rate).toBe(100)
     expect(dash.approved_total).toBe(12312.0)
     expect(dash.avg_processing_time_ms).toBe(4272.0)
+  })
+
+  it('normalizes dashboard_after_review fixture with human outcomes and recent_reviews', () => {
+    const dash = normalizeDashboard(dashboardAfterReviewFixture)
+    expect(dash.by_outcome.APPROVED).toBe(2)
+    expect(dash.approved_total).toBe(21274.5)
+    expect(dash.touchless_rate).toBe(50)
+    expect(dash.effective_approval_pct).toBe(100)
+    expect(dash.human.reviewed_approved).toBe(1)
+    expect(dash.amounts.auto_approved_amount).toBe(12312.0)
+    expect(dash.amounts.human_approved_amount).toBe(8962.5)
+    expect(dash.recent_reviews.length).toBe(1)
+    expect(dash.recent_reviews[0].reviewed_by).toBe('Test Reviewer')
+    expect(dash.recent_reviews[0].review_action).toBe('APPROVED')
+  })
+
+  it('normalizes reviews_list fixture via normalizeReview', () => {
+    expect(reviewsListFixture.total).toBe(1)
+    const rev = normalizeReview(reviewsListFixture.items[0])
+    expect(rev.review_action).toBe('APPROVED')
+    expect(rev.machine_decision).toBe('REVIEW')
+    expect(rev.reviewed_by).toBe('Test Reviewer')
+    expect(rev.vendor_name).toBe('Brightline Logistics LLC')
+    expect(Number.isFinite(rev.total)).toBe(true)
   })
 })

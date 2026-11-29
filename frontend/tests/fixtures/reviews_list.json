@@ -1,0 +1,20 @@
+{
+  "items": [
+    {
+      "id": "70dddc4c-90f0-4f55-955c-51689fcb3dd5",
+      "filename": "02_inv_brightline_variance.pdf",
+      "po_number": "PO-2026-1002",
+      "invoice_number": "BL-88317",
+      "vendor_id": "V002",
+      "vendor_name": "Brightline Logistics LLC",
+      "total": 8962.5,
+      "currency": "USD",
+      "machine_decision": "REVIEW",
+      "review_action": "APPROVED",
+      "reviewed_by": "Test Reviewer",
+      "review_note": "Approved variance within 5% tolerance",
+      "reviewed_at": "2026-11-29T09:35:51.320432+00:00"
+    }
+  ],
+  "total": 1
+}

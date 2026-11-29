@@ -50,7 +50,7 @@ async def upload_invoice(
 @router.get("")
 def list_invoices(
     decision: Optional[str] = Query(None, description="Filter by decision: APPROVE, REVIEW, HOLD, REJECT"),
-    status: Optional[str] = Query(None, description="Filter by status: queued, processing, completed, failed"),
+    status: Optional[str] = Query(None, description="Filter by status (queued, processing, completed, failed) or final_status (PENDING_REVIEW, APPROVED, REJECTED, ON_HOLD)"),
     limit: int = Query(50, ge=1, le=200),
     offset: int = Query(0, ge=0),
     db: Session = Depends(get_db),
@@ -82,7 +82,10 @@ def list_invoices(
     if decision:
         query = query.where(Invoice.decision == decision)
     if status:
-        query = query.where(Invoice.status == status)
+        if status in ("PENDING_REVIEW", "APPROVED", "REJECTED", "ON_HOLD"):
+            query = query.where(Invoice.final_status == status)
+        else:
+            query = query.where(Invoice.status == status)
 
     query = query.offset(offset).limit(limit)
     rows = db.execute(query).mappings().all()

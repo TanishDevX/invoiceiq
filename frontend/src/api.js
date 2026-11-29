@@ -8,7 +8,14 @@ async function request(path, options = {}) {
     let detail = `HTTP ${res.status}`
     try {
       const body = await res.json()
-      detail = body.detail || body.message || detail
+      const rawDetail = body.detail || body.message
+      if (typeof rawDetail === 'string') {
+        detail = rawDetail
+      } else if (Array.isArray(rawDetail)) {
+        detail = rawDetail.map(d => d.msg || d.message || JSON.stringify(d)).join('; ')
+      } else if (rawDetail && typeof rawDetail === 'object') {
+        detail = rawDetail.error || rawDetail.message || JSON.stringify(rawDetail)
+      }
     } catch (_) {}
     throw new Error(detail)
   }
@@ -127,21 +134,61 @@ export function normalizeEvent(ev) {
 }
 
 /**
+ * Normalizes a human review history item (from /api/reviews or dashboard recent_reviews)
+ */
+export function normalizeReview(item) {
+  if (!item || typeof item !== 'object') return null
+  const rawAction = (item.review_action || '').toString().trim().toUpperCase()
+  const reviewAction = rawAction === 'APPROVE' || rawAction === 'APPROVED' ? 'APPROVED' : (rawAction === 'REJECT' || rawAction === 'REJECTED' ? 'REJECTED' : null)
+  return {
+    id: item.id || '',
+    filename: item.filename || 'invoice.pdf',
+    po_number: item.po_number || null,
+    invoice_number: item.invoice_number || null,
+    vendor_id: item.vendor_id || null,
+    vendor_name: item.vendor_name || item.vendor_id || 'Unknown Vendor',
+    total: Number.isFinite(Number(item.total)) ? Number(item.total) : null,
+    currency: item.currency || 'USD',
+    machine_decision: item.machine_decision || item.decision || null,
+    review_action: reviewAction,
+    reviewed_by: item.reviewed_by || null,
+    review_note: item.review_note || null,
+    reviewed_at: item.reviewed_at || null,
+  }
+}
+
+/**
  * Normalizes the dashboard summary response
  */
 export function normalizeDashboard(raw) {
   const d = raw && typeof raw === 'object' ? raw : {}
 
   const byDecision = {
-    APPROVE: Number(d.by_decision?.APPROVE || d.decisions?.APPROVE || 0),
-    REVIEW: Number(d.by_decision?.REVIEW || d.decisions?.REVIEW || 0),
-    HOLD: Number(d.by_decision?.HOLD || d.decisions?.HOLD || 0),
-    REJECT: Number(d.by_decision?.REJECT || d.decisions?.REJECT || 0),
+    APPROVE: Number(d.by_decision?.APPROVE ?? d.decisions?.APPROVE ?? 0),
+    REVIEW: Number(d.by_decision?.REVIEW ?? d.decisions?.REVIEW ?? 0),
+    HOLD: Number(d.by_decision?.HOLD ?? d.decisions?.HOLD ?? 0),
+    REJECT: Number(d.by_decision?.REJECT ?? d.decisions?.REJECT ?? 0),
+  }
+
+  const rawOutcome = d.by_outcome || d.by_final_status || {}
+  const byOutcome = {
+    APPROVED: Number(rawOutcome.APPROVED ?? byDecision.APPROVE ?? 0),
+    PENDING_REVIEW: Number(rawOutcome.PENDING_REVIEW ?? byDecision.REVIEW ?? 0),
+    ON_HOLD: Number(rawOutcome.ON_HOLD ?? byDecision.HOLD ?? 0),
+    REJECTED: Number(rawOutcome.REJECTED ?? byDecision.REJECT ?? 0),
+  }
+
+  const rawAmountOutcome = d.total_amount_by_outcome || {}
+  const totalAmountByOutcome = {
+    APPROVED: Number(rawAmountOutcome.APPROVED ?? d.approved_total ?? d.total_amount_by_decision?.APPROVE ?? 0),
+    PENDING_REVIEW: Number(rawAmountOutcome.PENDING_REVIEW ?? d.total_amount_by_decision?.REVIEW ?? 0),
+    ON_HOLD: Number(rawAmountOutcome.ON_HOLD ?? d.total_amount_by_decision?.HOLD ?? 0),
+    REJECTED: Number(rawAmountOutcome.REJECTED ?? d.total_amount_by_decision?.REJECT ?? 0),
   }
 
   const totalInvoices = Number.isFinite(Number(d.total_invoices)) ? Number(d.total_invoices) : 0
 
-  // Auto approve rate: backend returns 0.0 - 1.0 (float) or total percentage
+  // Auto approve rate (machine-only): backend returns 0.0 - 1.0 (float) or percentage
   let touchlessRate = 0
   if (d.touchless_rate != null && Number.isFinite(Number(d.touchless_rate))) {
     touchlessRate = Number(d.touchless_rate)
@@ -152,13 +199,17 @@ export function normalizeDashboard(raw) {
     touchlessRate = Math.round((byDecision.APPROVE / totalInvoices) * 100)
   }
 
-  // Approved total dollars
-  let approvedTotal = 0
-  if (d.approved_total != null && Number.isFinite(Number(d.approved_total))) {
-    approvedTotal = Number(d.approved_total)
-  } else if (d.total_amount_by_decision?.APPROVE != null && Number.isFinite(Number(d.total_amount_by_decision.APPROVE))) {
-    approvedTotal = Number(d.total_amount_by_decision.APPROVE)
+  // Effective approval rate (final outcome APPROVED / total)
+  let effectiveApprovalPct = 0
+  if (d.effective_approval_rate != null && Number.isFinite(Number(d.effective_approval_rate))) {
+    const rawEff = Number(d.effective_approval_rate)
+    effectiveApprovalPct = rawEff <= 1.0 ? Math.round(rawEff * 100) : Math.round(rawEff)
+  } else if (totalInvoices > 0) {
+    effectiveApprovalPct = Math.round((byOutcome.APPROVED / totalInvoices) * 100)
   }
+
+  // Approved total dollars (reflects human-approved invoices)
+  const approvedTotal = Number.isFinite(totalAmountByOutcome.APPROVED) ? totalAmountByOutcome.APPROVED : 0
 
   // Avg processing duration ms
   let avgProcessingMs = 0
@@ -166,6 +217,20 @@ export function normalizeDashboard(raw) {
     avgProcessingMs = Number(d.avg_processing_time_ms)
   } else if (d.avg_processing_ms != null && Number.isFinite(Number(d.avg_processing_ms))) {
     avgProcessingMs = Number(d.avg_processing_ms)
+  }
+
+  // Human review breakdown
+  const human = {
+    pending_review: Number(d.human?.pending_review ?? d.pending_review_count ?? byOutcome.PENDING_REVIEW ?? 0),
+    reviewed_approved: Number(d.human?.reviewed_approved ?? 0),
+    reviewed_rejected: Number(d.human?.reviewed_rejected ?? 0),
+    total_reviewed: Number(d.human?.total_reviewed ?? ((Number(d.human?.reviewed_approved) || 0) + (Number(d.human?.reviewed_rejected) || 0))),
+  }
+
+  // Amounts breakdown
+  const amounts = {
+    auto_approved_amount: Number(d.amounts?.auto_approved_amount ?? d.total_amount_by_decision?.APPROVE ?? 0),
+    human_approved_amount: Number(d.amounts?.human_approved_amount ?? 0),
   }
 
   // Reasons breakdown for chart
@@ -180,19 +245,31 @@ export function normalizeDashboard(raw) {
     })
   }
 
+  const recentReviews = Array.isArray(d.recent_reviews)
+    ? d.recent_reviews.map(normalizeReview).filter(Boolean)
+    : []
+
   return {
     total_invoices: totalInvoices,
     by_decision: byDecision,
     decisions: byDecision,
+    by_outcome: byOutcome,
+    by_final_status: byOutcome,
+    total_amount_by_outcome: totalAmountByOutcome,
+    human,
+    amounts,
     touchless_rate: touchlessRate,
     auto_approve_rate: totalInvoices > 0 ? touchlessRate / 100 : 0,
+    effective_approval_rate: totalInvoices > 0 ? effectiveApprovalPct / 100 : 0,
+    effective_approval_pct: effectiveApprovalPct,
     approved_total: approvedTotal,
     avg_processing_time_ms: avgProcessingMs,
     avg_processing_ms: avgProcessingMs,
-    pending_review_count: Number(d.pending_review_count) || 0,
+    pending_review_count: human.pending_review,
     human_overrides: Number(d.human_overrides) || 0,
     reasons_breakdown: reasonsBreakdown,
     recent_invoices: Array.isArray(d.recent_invoices) ? d.recent_invoices.map(normalizeInvoice) : [],
+    recent_reviews: recentReviews,
   }
 }
 
@@ -259,10 +336,24 @@ export async function getDashboard() {
   return normalizeDashboard(raw)
 }
 
+export async function getReviews(params = {}) {
+  const q = new URLSearchParams()
+  for (const [k, v] of Object.entries(params)) {
+    if (v !== undefined && v !== null && v !== '') q.set(k, v)
+  }
+  const qs = q.toString() ? '?' + q.toString() : ''
+  const res = await request(`/api/reviews${qs}`)
+  const items = Array.isArray(res?.items) ? res.items.map(normalizeReview).filter(Boolean) : []
+  return {
+    items,
+    total: Number.isFinite(Number(res?.total)) ? Number(res.total) : items.length,
+  }
+}
+
 export async function reviewInvoice(id, payload = {}) {
   const action = typeof payload === 'string' ? payload : payload.action
-  const note = (typeof payload === 'object' && payload.note) || ''
-  const reviewer = (typeof payload === 'object' && payload.reviewer) || 'demo-user'
+  const note = typeof payload === 'object' && payload.note ? String(payload.note).trim() : ''
+  const reviewer = typeof payload === 'object' && payload.reviewer ? String(payload.reviewer).trim() : ''
 
   return request(`/api/invoices/${id}/review`, {
     method: 'POST',

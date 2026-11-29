@@ -1,0 +1,183 @@
+{
+  "id": "70dddc4c-90f0-4f55-955c-51689fcb3dd5",
+  "filename": "02_inv_brightline_variance.pdf",
+  "file_hash": "da883539a8edfe04bc45c4102d8508a5746a51f528101d13ef75fa9f1e37873a",
+  "status": "completed",
+  "decision": "REVIEW",
+  "final_status": "APPROVED",
+  "vendor_id": "V002",
+  "po_number": "PO-2026-1002",
+  "po": {
+    "number": "PO-2026-1002",
+    "total": 8750.0,
+    "approved_to_date": 0.0,
+    "inferred": false
+  },
+  "duplicate_of": null,
+  "invoice_number": "BL-88317",
+  "invoice_number_norm": "BL88317",
+  "invoice_date": "2026-11-05",
+  "currency": "USD",
+  "total": 8962.5,
+  "extracted": {
+    "vendor_name": "Brightline Logistics LLC",
+    "bill_to_name": "Globex Manufacturing Corp.",
+    "invoice_number": "BL-88317",
+    "invoice_date": "2026-11-05",
+    "due_date": null,
+    "po_reference": "PO-2026-1002",
+    "currency": null,
+    "subtotal": null,
+    "tax_amount": null,
+    "total": 8962.5,
+    "tax_inclusive": null,
+    "line_items": [
+      {
+        "description": "Freight Lane A",
+        "quantity": 1.0,
+        "unit_price": 4100.0,
+        "amount": 4100.0
+      },
+      {
+        "description": "Freight Lane B",
+        "quantity": 1.0,
+        "unit_price": 3850.0,
+        "amount": 3850.0
+      },
+      {
+        "description": "Fuel surcharge",
+        "quantity": 1.0,
+        "unit_price": 1012.5,
+        "amount": 1012.5
+      }
+    ],
+    "confidence": {
+      "vendor_name": 1.0,
+      "invoice_number": 1.0,
+      "invoice_date": 1.0,
+      "total": 1.0
+    },
+    "evidence": [
+      {
+        "field": "vendor_name",
+        "snippet": "Brightline Logistics LLC            INVOICE"
+      },
+      {
+        "field": "bill_to_name",
+        "snippet": "Bill To:          Globex Manufacturing Corp."
+      },
+      {
+        "field": "invoice_number",
+        "snippet": "Inv No.:         BL-88317"
+      },
+      {
+        "field": "invoice_date",
+        "snippet": "Date:            05-Nov-2026"
+      },
+      {
+        "field": "po_reference",
+        "snippet": "Your Ref:        PO-2026-1002"
+      },
+      {
+        "field": "total",
+        "snippet": "TOTAL DUE: $8,962.50"
+      }
+    ],
+    "notes": null
+  },
+  "checks": [
+    {
+      "name": "validate_fields",
+      "status": "pass",
+      "outcome": null,
+      "code": null,
+      "message": "All critical fields present with sufficient confidence.",
+      "details": {}
+    },
+    {
+      "name": "check_vendor",
+      "status": "pass",
+      "outcome": null,
+      "code": null,
+      "message": "Vendor matched: Brightline Logistics LLC (V002).",
+      "details": {
+        "vendor_id": "V002",
+        "vendor_name": "Brightline Logistics LLC",
+        "match_type": "exact_normalized",
+        "match_score": 100.0
+      }
+    },
+    {
+      "name": "check_duplicate",
+      "status": "pass",
+      "outcome": null,
+      "code": null,
+      "message": "No duplicate invoice found.",
+      "details": {}
+    },
+    {
+      "name": "match_po",
+      "status": "pass",
+      "outcome": null,
+      "code": null,
+      "message": "Matched purchase order 'PO-2026-1002'.",
+      "details": {
+        "po_number": "PO-2026-1002",
+        "status": "open"
+      }
+    },
+    {
+      "name": "amount_math",
+      "status": "pass",
+      "outcome": null,
+      "code": null,
+      "message": "Line items sum and tax reconcile with total.",
+      "details": {
+        "total_cents": 896250,
+        "calculated_cents": 896250
+      }
+    },
+    {
+      "name": "currency",
+      "status": "pass",
+      "outcome": null,
+      "code": null,
+      "message": "Currency accepted.",
+      "details": {}
+    },
+    {
+      "name": "po_variance",
+      "status": "warning",
+      "outcome": "REVIEW",
+      "code": "VARIANCE_WARN",
+      "message": "Invoice exceeds PO amount by 2.43% (within review threshold).",
+      "details": {
+        "po_number": "PO-2026-1002",
+        "approved_to_date": 0.0,
+        "this_invoice": 8962.5,
+        "cumulative_total": 8962.5,
+        "po_total": 8750.0,
+        "variance_pct": 2.43
+      }
+    }
+  ],
+  "reasons": [
+    {
+      "code": "VARIANCE_WARN",
+      "message": "Invoice exceeds PO amount by 2.43% (within review threshold).",
+      "severity": "REVIEW"
+    }
+  ],
+  "explanation": "The invoice\u202fBL\u201188317 for\u202f$8,962.50 is being flagged for review because it exceeds the amount on PO\u20112026\u20111002 by\u202f2.43\u202f%. This variance is within the review threshold, so the invoice is not rejected but requires further examination. No other checks were evaluated for this invoice.",
+  "explanation_source": "llm",
+  "email_draft": null,
+  "error": null,
+  "reviewed_by": "Test Reviewer",
+  "reviewed_at": "2026-11-29T09:35:51.320432+00:00",
+  "review_action": "approve",
+  "review_note": "Approved variance within 5% tolerance",
+  "events_count": 21,
+  "created_at": "2026-11-29T09:35:39.003757",
+  "finished_at": "2026-11-29T09:35:47.805344",
+  "processing_ms": 8802
+}

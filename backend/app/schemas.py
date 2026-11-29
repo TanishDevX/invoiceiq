@@ -68,8 +68,8 @@ class InvoiceSchema(BaseModel):
 
 class ReviewRequest(BaseModel):
     action: str  # "approve" | "reject"
+    reviewer: str
     note: Optional[str] = None
-    reviewer: str = "demo-user"
 
     @field_validator("action")
     @classmethod
@@ -78,6 +78,24 @@ class ReviewRequest(BaseModel):
         if act not in ("approve", "reject"):
             raise ValueError("action must be 'approve' or 'reject'")
         return act
+
+    @field_validator("reviewer")
+    @classmethod
+    def validate_reviewer(cls, v: str) -> str:
+        trimmed = v.strip() if isinstance(v, str) else ""
+        if len(trimmed) < 2 or len(trimmed) > 60:
+            raise ValueError("Reviewer name is required and must be between 2 and 60 characters.")
+        return trimmed
+
+    @field_validator("note")
+    @classmethod
+    def validate_note(cls, v: Optional[str]) -> Optional[str]:
+        if v is None:
+            return None
+        trimmed = v.strip()
+        if len(trimmed) > 500:
+            raise ValueError("Review note must be at most 500 characters.")
+        return trimmed if trimmed else None
 
 
 class HealthResponse(BaseModel):

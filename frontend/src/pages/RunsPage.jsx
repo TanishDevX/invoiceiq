@@ -179,15 +179,22 @@ export default function RunsPage() {
                       </td>
                       <td className="px-4 py-3.5 whitespace-nowrap">
                         <Badge color={row.status === 'completed' ? 'green' : row.status === 'processing' ? 'blue' : 'gray'}>
-                          {row.status}
+                          {row.final_status || row.status}
                         </Badge>
                       </td>
                       <td className="px-4 py-3.5 whitespace-nowrap">
-                        {row.decision ? (
-                          <DecisionBadge decision={row.decision} size="sm" />
-                        ) : (
-                          <span className="text-xs text-slate-400">—</span>
-                        )}
+                        <div className="space-y-0.5">
+                          {row.decision ? (
+                            <DecisionBadge decision={row.decision} size="sm" />
+                          ) : (
+                            <span className="text-xs text-slate-400">—</span>
+                          )}
+                          {row.reviewed_by && (
+                            <p className="text-[11px] text-slate-500">
+                              Reviewed by {row.reviewed_by}
+                            </p>
+                          )}
+                        </div>
                       </td>
                       <td className="px-4 py-3.5 text-xs text-slate-500 font-mono text-right whitespace-nowrap tabular-nums">
                         {duration != null ? formatDuration(duration) : '—'}

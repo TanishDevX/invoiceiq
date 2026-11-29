@@ -1,6 +1,6 @@
 import React from 'react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, fireEvent, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 
 import RunPage from '../src/pages/RunPage.jsx'
@@ -11,8 +11,11 @@ import { MetaProvider } from '../src/meta.jsx'
 // Import live fixtures
 import metaFixture from './fixtures/meta.json'
 import invoice01Fixture from './fixtures/invoice_01.json'
+import invoice02ReviewedFixture from './fixtures/invoice_02_reviewed.json'
 import events01Fixture from './fixtures/invoice_01_events.json'
 import dashboardFixture from './fixtures/dashboard_summary.json'
+import dashboardAfterReviewFixture from './fixtures/dashboard_after_review.json'
+import reviewsListFixture from './fixtures/reviews_list.json'
 
 describe('Render Smoke Tests with Mocked API Responses', () => {
   beforeEach(() => {
@@ -138,5 +141,123 @@ describe('Render Smoke Tests with Mocked API Responses', () => {
 
     // Assert no "NaN" text
     expect(container.textContent).not.toMatch(/\bNaN\b/)
+  })
+
+  it('renders ReviewPage tabs (Pending, Reviewed) and enforces modal validation', async () => {
+    const reviewItem = {
+      ...invoice01Fixture,
+      id: 'pending-inv-1',
+      decision: 'REVIEW',
+      final_status: 'PENDING_REVIEW',
+      reasons: [{ code: 'LINE_VARIANCE', message: 'Price variance detected.' }],
+    }
+
+    vi.spyOn(global, 'fetch').mockImplementation(async (url) => {
+      const u = String(url)
+      if (u.includes('/api/invoices')) {
+        return { ok: true, status: 200, json: async () => [reviewItem] }
+      }
+      if (u.includes('/api/reviews')) {
+        return { ok: true, status: 200, json: async () => reviewsListFixture }
+      }
+      return { ok: true, status: 200, json: async () => ({}) }
+    })
+
+    const { container } = render(
+      <MemoryRouter>
+        <ReviewPage />
+      </MemoryRouter>
+    )
+
+    await waitFor(() => {
+      expect(screen.getByText(/Pending review \(1\)/i)).toBeInTheDocument()
+      expect(screen.getByText(/Reviewed \(1\)/i)).toBeInTheDocument()
+    })
+
+    // Open Reject modal and verify validation: submit disabled without reviewer & note
+    fireEvent.click(screen.getByRole('button', { name: /Reject/i }))
+    const dialog = screen.getByRole('dialog')
+    const rejectSubmit = within(dialog).getByRole('button', { name: /^Reject$/i })
+    expect(rejectSubmit).toBeDisabled()
+
+    // Enter reviewer only -> still disabled for Reject because note is required
+    fireEvent.change(screen.getByLabelText(/Reviewer name/i), { target: { value: 'Jane Doe' } })
+    expect(rejectSubmit).toBeDisabled()
+
+    // Enter note -> enabled
+    fireEvent.change(screen.getByLabelText(/Note \/ description/i), { target: { value: 'Missing PO backup' } })
+    expect(rejectSubmit).not.toBeDisabled()
+
+    // Cancel modal and switch to Reviewed tab
+    fireEvent.click(screen.getByRole('button', { name: /Cancel/i }))
+    fireEvent.click(screen.getByRole('tab', { name: /Reviewed \(1\)/i }))
+
+    await waitFor(() => {
+      expect(screen.getByText('Test Reviewer')).toBeInTheDocument()
+      expect(screen.getByText(/Approved variance within 5% tolerance/i)).toBeInTheDocument()
+    })
+
+    expect(container.textContent).not.toMatch(/\bNaN\b/)
+    expect(container.textContent).not.toMatch(/\bundefined\b/)
+  })
+
+  it('renders DashboardPage with post-review outcomes and recent human reviews', async () => {
+    vi.spyOn(global, 'fetch').mockImplementation(async (url) => {
+      const u = String(url)
+      if (u.includes('/api/dashboard/summary')) {
+        return { ok: true, status: 200, json: async () => dashboardAfterReviewFixture }
+      }
+      return { ok: true, status: 200, json: async () => ({}) }
+    })
+
+    const { container } = render(
+      <MemoryRouter>
+        <DashboardPage />
+      </MemoryRouter>
+    )
+
+    await waitFor(() => {
+      expect(screen.getByText('$21,274.50')).toBeInTheDocument()
+      expect(screen.getByText('Recent human reviews')).toBeInTheDocument()
+      expect(screen.getByText('Test Reviewer')).toBeInTheDocument()
+    })
+
+    expect(container.textContent).not.toMatch(/\bNaN\b/)
+    expect(container.textContent).not.toMatch(/\bundefined\b/)
+  })
+
+  it('renders RunPage Human review card for a reviewed invoice', async () => {
+    vi.spyOn(global, 'fetch').mockImplementation(async (url) => {
+      const u = String(url)
+      if (u.includes('/api/meta')) {
+        return { ok: true, status: 200, json: async () => metaFixture }
+      }
+      if (u.includes('/events')) {
+        return { ok: true, status: 200, json: async () => events01Fixture }
+      }
+      if (u.includes('/api/invoices/')) {
+        return { ok: true, status: 200, json: async () => invoice02ReviewedFixture }
+      }
+      return { ok: true, status: 200, json: async () => ({}) }
+    })
+
+    const { container } = render(
+      <MemoryRouter initialEntries={[`/runs/${invoice02ReviewedFixture.id}`]}>
+        <MetaProvider>
+          <Routes>
+            <Route path="/runs/:id" element={<RunPage />} />
+          </Routes>
+        </MetaProvider>
+      </MemoryRouter>
+    )
+
+    await waitFor(() => {
+      expect(screen.getByText('Human review')).toBeInTheDocument()
+      expect(screen.getByText('Test Reviewer')).toBeInTheDocument()
+      expect(screen.getByText(/System recommended:/i)).toBeInTheDocument()
+    })
+
+    expect(container.textContent).not.toMatch(/\bNaN\b/)
+    expect(container.textContent).not.toMatch(/\bundefined\b/)
   })
 })

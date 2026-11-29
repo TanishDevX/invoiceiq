@@ -156,7 +156,7 @@ Accepts an invoice file (`.pdf`, `.png`, `.jpg`, `.jpeg`). Files $> 10$ MB retur
 GET /api/invoices
 ```
 Query parameters:
-- `status`: Filter by lifecycle status (`queued`, `processing`, `completed`, `failed`).
+- `status`: Filter by lifecycle status (`queued`, `processing`, `completed`, `failed`) or final outcome (`PENDING_REVIEW`, `APPROVED`, `REJECTED`, `ON_HOLD`).
 - `decision`: Filter by final decision (`APPROVE`, `REVIEW`, `HOLD`, `REJECT`).
 - `vendor_id`: Filter by resolved vendor ID.
 - `search`: Search query matching filename, invoice number, or vendor name.
@@ -432,9 +432,38 @@ Aggregated AP overview metrics: total counts, decision breakdown, final statuses
     "ON_HOLD": 1,
     "REJECTED": 4
   },
+  "by_outcome": {
+    "APPROVED": 5,
+    "PENDING_REVIEW": 0,
+    "ON_HOLD": 1,
+    "REJECTED": 4
+  },
   "pending_review_count": 0,
   "human_overrides": 2,
+  "human": {
+    "pending_review": 0,
+    "reviewed_approved": 1,
+    "reviewed_rejected": 1,
+    "total_reviewed": 2
+  },
+  "amounts": {
+    "auto_approved_amount": 50312.0,
+    "human_approved_amount": 8962.5
+  },
   "auto_approve_rate": 0.4,
+  "effective_approval_rate": 0.5,
+  "total_amount_by_decision": {
+    "APPROVE": 50312.0,
+    "REVIEW": 18562.5,
+    "HOLD": 2000.0,
+    "REJECT": 31812.0
+  },
+  "total_amount_by_outcome": {
+    "APPROVED": 59274.5,
+    "PENDING_REVIEW": 0.0,
+    "ON_HOLD": 2000.0,
+    "REJECTED": 41412.0
+  },
   "top_reasons": [
     {
       "code": "DUPLICATE",
@@ -449,7 +478,22 @@ Aggregated AP overview metrics: total counts, decision breakdown, final statuses
       "count": 1
     }
   ],
-  "recent_invoices": [...]
+  "recent_invoices": [...],
+  "recent_reviews": [
+    {
+      "id": "c98d076e-5099-43e6-87be-50ea53b83773",
+      "invoice_number": "BL-88317",
+      "vendor_id": "V002",
+      "vendor_name": "Brightline Logistics LLC",
+      "total": 8962.5,
+      "currency": "USD",
+      "machine_decision": "REVIEW",
+      "review_action": "APPROVED",
+      "reviewed_by": "ops-manager",
+      "review_note": "Price variance accepted per manager approval.",
+      "reviewed_at": "2026-11-28T18:32:00.123456Z"
+    }
+  ]
 }
 ```
 
@@ -476,8 +520,8 @@ All review operations run under the server pipeline lock in a single database tr
 ```
 *Fields:*
 - `action` (string, required): Either `"approve"` or `"reject"`.
-- `note` (string): Required when action is `"reject"`, optional when action is `"approve"`.
-- `reviewer` (string, optional): Reviewer identifier. Default `"demo-user"`.
+- `reviewer` (string, required): Reviewer identifier (2–60 characters, trimmed).
+- `note` (string, optional/required): Required when action is `"reject"`, optional when action is `"approve"`, max 500 characters.
 
 #### Approve Action Behavior
 - Transitions `final_status` from `"PENDING_REVIEW"` to `"APPROVED"`.
@@ -528,7 +572,44 @@ All review operations run under the server pipeline lock in a single database tr
     }
   }
   ```
-- **422 Unprocessable Entity**: Invalid action (must be `"approve"` or `"reject"`), or empty/missing note when rejecting.
+- **422 Unprocessable Entity**: Invalid action (must be `"approve"` or `"reject"`), missing/invalid `reviewer` (must be 2–60 chars), note exceeding 500 chars, or empty/missing note when rejecting.
+
+---
+
+### 3.10.1 List Human Reviews
+```http
+GET /api/reviews?action=&limit=50&offset=0
+```
+Returns human-reviewed invoices ordered newest first by `reviewed_at`.
+
+Query parameters:
+- `action` (optional): Filter by `"APPROVED"` or `"REJECTED"`.
+- `limit` (integer, default 50, max 200).
+- `offset` (integer, default 0).
+
+#### Response (200 OK)
+```json
+{
+  "items": [
+    {
+      "id": "c98d076e-5099-43e6-87be-50ea53b83773",
+      "filename": "02_inv_brightline_variance.pdf",
+      "po_number": "PO-2026-1002",
+      "invoice_number": "BL-88317",
+      "vendor_id": "V002",
+      "vendor_name": "Brightline Logistics LLC",
+      "total": 8962.5,
+      "currency": "USD",
+      "machine_decision": "REVIEW",
+      "review_action": "APPROVED",
+      "reviewed_by": "ops-manager",
+      "review_note": "Price variance accepted per manager approval.",
+      "reviewed_at": "2026-11-28T18:32:00.123456Z"
+    }
+  ],
+  "total": 1
+}
+```
 
 ---
 
