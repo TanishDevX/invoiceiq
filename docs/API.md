@@ -23,7 +23,7 @@ InvoiceIQ runs in two database environments:
 
 ### Final Decision (`decision`)
 - `APPROVE`: Clean invoice meeting all 2-way/3-way matching rules.
-- `REVIEW`: Non-fatal warning detected (e.g. line variance $>10\%$, line mismatch, OCR low confidence). Requires human AP review.
+- `REVIEW`: Non-fatal warning detected (e.g. PO variance >1% and ≤5%, line mismatch, low extraction confidence, or inferred PO). Requires human AP review.
 - `HOLD`: Critical missing fields, unreadable document, or system processing error.
 - `REJECT`: Fatal policy violation (e.g. unknown vendor, duplicate invoice, PO total amount exceeded, currency mismatch).
 
@@ -61,7 +61,9 @@ Checks database connectivity and LLM configuration status.
   "status": "ok",
   "db": "ok",
   "dialect": "postgresql",
-  "llm_configured": true
+  "llm_configured": true,
+  "ocr_provider": "ocrspace",
+  "ocr_available": true
 }
 ```
 
