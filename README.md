@@ -2,7 +2,7 @@
 
 **InvoiceIQ** is an accounts-payable invoice processing and 3-way matching system built with FastAPI, LangGraph, SQLAlchemy, and React. It ingests PDF or image invoices, extracts structured fields using an LLM with schema validation and SHA-256 caching, runs deterministic business checks against vendor and purchase-order records, and produces an auditable decision (`APPROVE`, `REVIEW`, `HOLD`, or `REJECT`) with a plain-English explanation and a human review queue.
 
-**Live URL:** `<LIVE_URL_PLACEHOLDER>`
+**Live URL:** `https://invoiceiq-zcy1.onrender.com/`
 
 ---
 
