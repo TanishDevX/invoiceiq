@@ -78,6 +78,99 @@ function SparkBurst() {
   )
 }
 
+function DecisionTracePanel({ checks }) {
+  if (!checks || checks.length === 0) return null
+  return (
+    <Card>
+      <CardHeader>
+        <h2 className="font-semibold text-slate-800 text-sm">Decision trace</h2>
+      </CardHeader>
+      <CardBody className="p-0">
+        <ol className="divide-y divide-slate-100">
+          {checks.map((chk, idx) => {
+            const st = (chk.status || '').toLowerCase()
+            const isPass = st === 'passed' || st === 'pass'
+            const isWarn = st === 'warning' || st === 'flag'
+            const badgeText = isPass ? 'PASS' : isWarn ? 'FLAG' : 'FAIL'
+            const badgeClass = isPass
+              ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+              : isWarn
+              ? 'bg-amber-50 text-amber-700 border-amber-200'
+              : 'bg-rose-50 text-rose-700 border-rose-200'
+            const Icon = isPass ? CheckCircle2 : isWarn ? AlertCircle : XCircle
+            const iconClass = isPass ? 'text-emerald-600' : isWarn ? 'text-amber-500' : 'text-rose-600'
+            const rawDetail = chk.detail ?? chk.message ?? chk.reason
+            const detail = typeof rawDetail === 'string'
+              ? rawDetail
+              : (rawDetail && typeof rawDetail === 'object' && Object.keys(rawDetail).length > 0 ? JSON.stringify(rawDetail) : '')
+            return (
+              <li key={idx} className="flex items-start gap-3 px-4 py-2.5 text-xs">
+                <Icon size={15} className={`${iconClass} shrink-0 mt-0.5`} aria-hidden="true" />
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-semibold text-slate-800 truncate">
+                      {REASON_CODE_LABELS[chk.code] || chk.name || chk.code || `Rule ${idx + 1}`}
+                    </span>
+                    <span className={`inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold border shrink-0 ${badgeClass}`}>
+                      {badgeText}
+                    </span>
+                  </div>
+                  {detail && <p className="text-slate-500 mt-0.5 break-words">{detail}</p>}
+                </div>
+              </li>
+            )
+          })}
+        </ol>
+      </CardBody>
+    </Card>
+  )
+}
+
+function AuditTrailPanel({ events }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <Card>
+      <CardHeader className="py-2.5">
+        <button
+          type="button"
+          onClick={() => setOpen(v => !v)}
+          aria-expanded={open}
+          className="w-full flex items-center justify-between text-left cursor-pointer"
+        >
+          <span className="font-semibold text-slate-800 text-sm">
+            Audit trail ({events?.length || 0} events)
+          </span>
+          {open ? <ChevronUp size={16} className="text-slate-400" /> : <ChevronDown size={16} className="text-slate-400" />}
+        </button>
+      </CardHeader>
+      {open && (
+        <CardBody className="p-0">
+          {!events || events.length === 0 ? (
+            <p className="p-4 text-xs text-slate-400 italic">No audit events recorded.</p>
+          ) : (
+            <ul className="divide-y divide-slate-100 max-h-72 overflow-y-auto">
+              {events.map((ev, idx) => (
+                <li key={ev.id || idx} className="flex items-center justify-between gap-3 px-4 py-2 text-xs">
+                  <div className="min-w-0">
+                    <span className="font-mono font-medium text-slate-700">{ev.stage}</span>
+                    {ev.message && <p className="text-slate-500 truncate">{ev.message}</p>}
+                  </div>
+                  <div className="text-right shrink-0">
+                    <span className="text-[11px] font-medium text-slate-500 uppercase">{ev.status}</span>
+                    {ev.created_at && (
+                      <p className="text-[10px] text-slate-400 tabular-nums">{formatDatetime(ev.created_at)}</p>
+                    )}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </CardBody>
+      )}
+    </Card>
+  )
+}
+
 function ConfidenceBar({ score }) {
   if (score == null) return <span className="text-slate-400 text-xs">—</span>
   const pct = Math.round(score * 100)
@@ -494,6 +587,10 @@ export default function RunPage() {
               ))}
             </CardBody>
           </Card>
+
+          <DecisionTracePanel checks={checks} />
+
+          <AuditTrailPanel events={events} />
 
           {/* PO & Budget */}
           <Card>

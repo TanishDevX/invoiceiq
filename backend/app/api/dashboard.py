@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from collections import Counter
+import os
 from typing import Any
 
 from fastapi import APIRouter, Depends
@@ -12,6 +13,24 @@ from app.database import get_db
 from app.models import Invoice, Vendor
 
 router = APIRouter(prefix="/dashboard")
+
+MANUAL_MINUTES_PER_INVOICE = int(os.getenv("MANUAL_MINUTES_PER_INVOICE", "8"))
+
+_EXCEPTION_CODE_MAP = {
+    "DUPLICATE": "duplicate",
+    "VENDOR_UNKNOWN": "vendor_unknown_blocked",
+    "VENDOR_INACTIVE": "vendor_unknown_blocked",
+    "PO_EXCEEDED": "po_mismatch",
+    "PO_MISMATCH": "po_mismatch",
+    "CURRENCY_MISMATCH": "po_mismatch",
+    "PO_NOT_FOUND": "po_not_found",
+    "LINE_VARIANCE": "amount_variance",
+    "MATH_ERROR": "amount_variance",
+    "LINE_MISMATCH": "tax_or_line_mismatch",
+    "MISSING_CRITICAL": "missing_fields",
+    "OCR_LOW_CONFIDENCE": "low_confidence",
+    "PROCESSING_ERROR": "processing_error",
+}
 
 
 def _resolve_vendor_name(vendor_name_col: str | None, extracted: Any) -> str | None:
@@ -143,12 +162,86 @@ def get_dashboard_summary(db: Session = Depends(get_db)) -> dict[str, Any]:
     ]
 
     auto_approve_rate = round(auto_approved_count / total_invoices, 4) if total_invoices > 0 else 0.0
+    stp_rate = round((auto_approved_count / total_invoices) * 100.0, 1) if total_invoices > 0 else 0.0
     effective_approval_rate = round(by_final_status["APPROVED"] / total_invoices, 4) if total_invoices > 0 else 0.0
     avg_processing_ms = (
         round(sum(processing_durations_ms) / len(processing_durations_ms), 1)
         if processing_durations_ms
         else 0.0
     )
+    avg_processing_seconds = round(avg_processing_ms / 1000.0, 2)
+
+    # Exceptions breakdown by normalized category
+    exceptions: dict[str, int] = {
+        "duplicate": 0,
+        "vendor_unknown_blocked": 0,
+        "po_mismatch": 0,
+        "po_not_found": 0,
+        "amount_variance": 0,
+        "tax_or_line_mismatch": 0,
+        "missing_fields": 0,
+        "low_confidence": 0,
+        "processing_error": 0,
+    }
+    for code, count in reason_counts.items():
+        bucket = _EXCEPTION_CODE_MAP.get(code)
+        if bucket:
+            exceptions[bucket] += count
+
+    # STP streaks (all_invoices is ordered newest-first)
+    current_stp_streak = 0
+    for inv in all_invoices:
+        is_hr = inv["review_action"] is not None or inv["reviewed_at"] is not None
+        if inv["decision"] == "APPROVE" and not is_hr:
+            current_stp_streak += 1
+        else:
+            break
+
+    best_streak = 0
+    running_streak = 0
+    for inv in reversed(all_invoices):
+        is_hr = inv["review_action"] is not None or inv["reviewed_at"] is not None
+        if inv["decision"] == "APPROVE" and not is_hr:
+            running_streak += 1
+            if running_streak > best_streak:
+                best_streak = running_streak
+        else:
+            running_streak = 0
+
+    est_minutes_saved = by_final_status["APPROVED"] * MANUAL_MINUTES_PER_INVOICE
+
+    achievements = [
+        {
+            "key": "first_stp",
+            "label": "First STP",
+            "description": "First invoice auto-approved straight-through",
+            "unlocked": auto_approved_count >= 1,
+        },
+        {
+            "key": "streak_5",
+            "label": "5x STP Streak",
+            "description": "5 straight-through approvals in a row",
+            "unlocked": best_streak >= 5,
+        },
+        {
+            "key": "duplicate_catcher",
+            "label": "Duplicate Catcher",
+            "description": "Caught and rejected at least 1 duplicate invoice",
+            "unlocked": exceptions["duplicate"] >= 1,
+        },
+        {
+            "key": "fraud_shield",
+            "label": "Fraud Shield",
+            "description": "Blocked an unknown or inactive vendor",
+            "unlocked": exceptions["vendor_unknown_blocked"] >= 1,
+        },
+        {
+            "key": "zero_errors",
+            "label": "Zero Errors",
+            "description": "No processing errors across 10+ runs",
+            "unlocked": total_invoices >= 10 and exceptions["processing_error"] == 0,
+        },
+    ]
 
     # Top 5 reason codes
     top_reasons = [
@@ -173,6 +266,7 @@ def get_dashboard_summary(db: Session = Depends(get_db)) -> dict[str, Any]:
 
     return {
         "total_invoices": total_invoices,
+        "total_processed": total_invoices,
         "by_decision": by_decision,
         "by_final_status": by_final_status,
         "by_outcome": by_final_status,
@@ -189,8 +283,16 @@ def get_dashboard_summary(db: Session = Depends(get_db)) -> dict[str, Any]:
             "human_approved_amount": round(human_approved_amount, 2),
         },
         "auto_approve_rate": auto_approve_rate,
+        "stp_rate": stp_rate,
         "effective_approval_rate": effective_approval_rate,
         "avg_processing_ms": avg_processing_ms,
+        "avg_processing_seconds": avg_processing_seconds,
+        "est_minutes_saved": est_minutes_saved,
+        "manual_minutes_per_invoice": MANUAL_MINUTES_PER_INVOICE,
+        "current_stp_streak": current_stp_streak,
+        "best_streak": best_streak,
+        "exceptions": exceptions,
+        "achievements": achievements,
         "total_amount_by_decision": {k: round(v, 2) for k, v in total_amount_by_decision.items()},
         "total_amount_by_outcome": {k: round(v, 2) for k, v in total_amount_by_outcome.items()},
         "top_reasons": top_reasons,

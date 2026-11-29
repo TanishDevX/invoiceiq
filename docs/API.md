@@ -417,6 +417,7 @@ Aggregated AP overview metrics: total counts, decision breakdown, final statuses
 ```json
 {
   "total_invoices": 10,
+  "total_processed": 10,
   "by_status": {
     "completed": 10
   },
@@ -451,7 +452,33 @@ Aggregated AP overview metrics: total counts, decision breakdown, final statuses
     "human_approved_amount": 8962.5
   },
   "auto_approve_rate": 0.4,
+  "stp_rate": 40.0,
   "effective_approval_rate": 0.5,
+  "avg_processing_ms": 1850.0,
+  "avg_processing_seconds": 1.85,
+  "est_minutes_saved": 40,
+  "manual_minutes_per_invoice": 8,
+  "current_stp_streak": 2,
+  "best_streak": 3,
+  "exceptions": {
+    "duplicate": 1,
+    "vendor_unknown_blocked": 1,
+    "po_mismatch": 1,
+    "po_not_found": 0,
+    "amount_variance": 1,
+    "tax_or_line_mismatch": 0,
+    "missing_fields": 0,
+    "low_confidence": 0,
+    "processing_error": 0
+  },
+  "achievements": [
+    {
+      "key": "first_stp",
+      "label": "First STP",
+      "description": "First invoice auto-approved straight-through",
+      "unlocked": true
+    }
+  ],
   "total_amount_by_decision": {
     "APPROVE": 50312.0,
     "REVIEW": 18562.5,
